@@ -1,0 +1,9 @@
+# Keep script line endings correct no matter which OS checks the repo out.
+*.sh     text eol=lf
+gradlew  text eol=lf
+*.bat    text eol=crlf
+# Binaries
+*.jar    binary
+*.apk    binary
+*.jks    binary
+*.png    binary

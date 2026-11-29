@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="back">חזרה</string>
+    <string name="settings">הגדרות</string>
+    <string name="save">שמירה</string>
+    <string name="cancel">ביטול</string>
+    <string name="close">סגירה</string>
+    <string name="delete">מחיקה</string>
+    <string name="across">מאוזן</string>
+    <string name="down">מאונך</string>
+
+    <!-- Home -->
+    <string name="home_intro">טוענים תמונה של תשבץ, בודקים את התבנית ופותרים כאן.</string>
+    <string name="pick_image">בחירת תמונה</string>
+    <string name="browse_files">עיון בקבצים</string>
+    <string name="receive_from_phone">שליחה מהטלפון</string>
+    <string name="no_key_hint">הוסיפו מפתח API של Anthropic בהגדרות וההגדרות יקראו מהתמונה בשבילכם. בלי מפתח אפשר להקליד אותן.</string>
+    <string name="no_key_hint_tv">כדי שההגדרות ייקראו מהתמונה צריך מפתח API של Anthropic. הדרך הקלה: \"שליחה מהטלפון\" והדבקת המפתח שם.</string>
+    <string name="your_puzzles">התשבצים שלך</string>
+    <string name="no_puzzles">עדיין אין תשבצים. התחילו מצילום מסך או תמונה של תשבץ.</string>
+    <string name="percent_done">%1$d%% מולא</string>
+    <string name="delete_title">למחוק את התשבץ?</string>
+    <string name="delete_message">\"%1$s\" והתשובות שלך יימחקו.</string>
+
+    <!-- Receive -->
+    <string name="receive_title">שליחת תמונה מהטלפון</string>
+    <string name="receive_starting">מתחיל…</string>
+    <string name="receive_no_network">המכשיר לא מחובר לרשת. חברו אותו ל-Wi-Fi או לכבל רשת ונסו שוב.</string>
+    <string name="receive_step1">1. חברו את הטלפון לאותה רשת Wi-Fi.</string>
+    <string name="receive_step2">2. סרקו את הקוד, או פתחו את הכתובת הזו בדפדפן של הטלפון:</string>
+    <string name="receive_step3">3. בחרו את התמונה או צילום המסך של התשבץ ולחצו \"שליחה\".</string>
+    <string name="receive_key_hint">באותו עמוד אפשר גם לשמור כאן את מפתח ה-API של Anthropic, בלי להקליד אותו בשלט.</string>
+    <string name="receive_waiting">ממתין לתמונה…</string>
+    <string name="receive_key_saved">✓ מפתח ה-API נשמר</string>
+    <string name="receive_visit_ok">✓ העמוד נפתח ב-%1$s. בחרו שם את התמונה ושלחו.</string>
+    <string name="receive_visit_https">%1$s ניסה כתובת מאובטחת (https://). פתחו את הכתובת בדיוק כפי שהיא מוצגת, עם http:// בהתחלה.</string>
+    <string name="receive_visit_wrong">%1$s פתח כתובת ישנה או שגויה. סרקו שוב את הקוד.</string>
+    <string name="receive_trouble">העמוד לא נטען? הטלפון צריך להיות מחובר לאותה רשת Wi-Fi, לא לגלישה סלולרית או לרשת אורחים, ובלי VPN. כבו אותם וסרקו שוב.</string>
+
+    <!-- Crop -->
+    <string name="crop_title">איתור התבנית</string>
+    <string name="crop_hint">גררו את המסגרת כך שתקיף את תבנית התשבץ. ההגדרות נקראות מכל התמונה.</string>
+    <string name="crop_hint_tv">המסגרת צריכה להקיף את תבנית התשבץ. כדי לכוונן: בחרו את התמונה, לחצו OK לבחירת צלע והזיזו אותה בחיצים.</string>
+    <string name="crop_no_grid_found">לא נמצאה תבנית אוטומטית. סמנו אותה ידנית.</string>
+    <string name="detect_grid">קריאת התבנית</string>
+    <string name="next_candidate">תבנית אחרת (%1$d/%2$d)</string>
+    <string name="whole_picture">כל התמונה</string>
+
+    <!-- Grid -->
+    <string name="grid_title">בדיקת התבנית</string>
+    <string name="grid_hint">משבצות שחורות צבועות באדום. הקישו על משבצת כדי להחליף בין שחור ללבן; תקנו את הגודל אם הקווים לא מתאימים.</string>
+    <string name="grid_hint_tv">משבצות שחורות צבועות באדום. בחרו את התמונה, זוזו בחיצים ולחצו OK כדי להחליף משבצת בין שחור ללבן.</string>
+    <string name="grid_low_confidence">היה קשה לזהות את קווי התבנית. בדקו את הגודל ואת המשבצות השחורות.</string>
+    <string name="rows">שורות</string>
+    <string name="columns">עמודות</string>
+    <string name="direction_rtl">מימין לשמאל (עברית)</string>
+    <string name="direction_ltr">משמאל לימין</string>
+    <string name="show_preview">הצגת תבנית נקייה</string>
+    <string name="show_overlay">הצגת התמונה</string>
+    <string name="entry_counts">%1$d הגדרות מאוזן ו-%2$d מאונך</string>
+    <string name="grid_continue">נראה נכון</string>
+
+    <!-- Clues -->
+    <string name="clues_title">הגדרות התשבץ</string>
+    <string name="start_solving">לפתרון</string>
+    <string name="puzzle_title">שם התשבץ</string>
+    <string name="add_clue">הוספת הגדרה (%1$d אותיות)</string>
+    <string name="reading_clues">Claude קורא את ההגדרות מהתמונה. זה יכול לקחת עד דקה…</string>
+    <string name="read_result">נקראו %1$d מתוך %2$d הגדרות.</string>
+    <string name="unmatched_clues">ההגדרות האלה לא מתאימות למשבצות בתבנית, ייתכן שצריך לתקן אותה: %1$s</string>
+    <string name="check_clues">השוו אותן לתמונה; הקישו על הגדרה כדי לתקן.</string>
+    <string name="read_again">קריאה מחדש</string>
+    <string name="try_again">ניסיון נוסף</string>
+    <string name="clues_idle">אפשר לקרוא את טקסט ההגדרות מהתמונה בעזרת Claude.</string>
+    <string name="read_clues">קריאת ההגדרות עם Claude</string>
+    <string name="clues_no_key">לא הוגדר מפתח API, אז הקלידו את ההגדרות שצריך או הוסיפו מפתח בהגדרות.</string>
+    <string name="error_no_key">לא הוגדר מפתח API של Anthropic.</string>
+    <string name="error_bad_key">מפתח ה-API לא התקבל. בדקו אותו בהגדרות.</string>
+    <string name="error_no_access">המפתח הזה לא יכול להשתמש במודל. בדקו את חשבון Anthropic.</string>
+    <string name="error_rate_limited">יותר מדי בקשות כרגע. המתינו רגע ונסו שוב.</string>
+    <string name="error_network">אין גישה ל-API של Anthropic. בדקו את החיבור לאינטרנט.</string>
+    <string name="error_refused">Claude סירב לקרוא את התמונה הזו.</string>
+    <string name="error_truncated">התשובה נקטעה. נסו שוב.</string>
+    <string name="error_server">ה-API של Anthropic החזיר שגיאה. נסו שוב מאוחר יותר.</string>
+    <string name="error_unreadable">לא ניתן היה להבין את התשובה של Claude. נסו שוב.</string>
+
+    <!-- Solve -->
+    <string name="show_picture">התמונה המקורית</string>
+    <string name="edit_clue">עריכת הגדרה</string>
+    <string name="previous_clue">ההגדרה הקודמת</string>
+    <string name="next_clue">ההגדרה הבאה</string>
+    <string name="tap_a_cell">הקישו על משבצת כדי לראות את ההגדרה שלה.</string>
+    <string name="letters_count">%1$d אותיות</string>
+    <string name="no_clue_text">אין טקסט להגדרה. הקישו על העיפרון כדי להוסיף.</string>
+    <string name="solved">מולא</string>
+    <string name="clue_text">הגדרה</string>
+    <string name="clue_enumeration">אורך, למשל (4,3)</string>
+    <string name="key_backspace">מחיקת אות</string>
+    <string name="key_switch">החלפה מאוזן/מאונך</string>
+
+    <!-- Settings -->
+    <string name="api_key_title">מפתח API של Anthropic</string>
+    <string name="api_key_explain">Decryptic מזהה את התבנית במכשיר עצמו. כדי לקרוא את טקסט ההגדרות (גם בעברית) הוא שולח את התמונה ל-Claude ‏(%1$s) עם מפתח ה-API שלכם. יוצרים מפתח ב-console.anthropic.com; כל תשבץ עולה כמה סנטים.</string>
+    <string name="api_key_label">מפתח API</string>
+    <string name="remove_key">הסרת המפתח</string>
+    <string name="api_key_tv_hint">הקלדת מפתח בשלט איטית: פתחו \"שליחה מהטלפון\" והדביקו אותו בטלפון.</string>
+    <string name="privacy_note">המפתח נשמר רק במכשיר הזה. תמונות יוצאות מהמכשיר רק כשמבקשים מ-Claude לקרוא את ההגדרות.</string>
+
+    <!-- Busy and messages -->
+    <string name="busy_loading">פותח את התמונה…</string>
+    <string name="busy_detecting">קורא את התבנית…</string>
+    <string name="msg_cannot_open">לא ניתן לפתוח את התמונה.</string>
+    <string name="msg_grid_unclear">התבנית לא הייתה ברורה. בדקו את הגודל ואת המשבצות השחורות.</string>
+    <string name="msg_grid_empty">אין בתבנית הזו מקום לתשובות. בדקו את המשבצות השחורות.</string>
+    <string name="msg_server_failed">לא ניתן להתחיל לקבל תמונות במכשיר הזה.</string>
+    <string name="msg_key_saved">מפתח ה-API נשמר.</string>
+    <string name="msg_no_picker">אין במכשיר בוחר תמונות. השתמשו ב\"שליחה מהטלפון\".</string>
+</resources>

@@ -1,2 +1,110 @@
 # Decryptic
-solve cryptic puzzles
+
+Solve cryptic (and regular) crosswords from a picture, on an Android phone, tablet or Android TV.
+
+Take a screenshot or photo of a crossword page, and Decryptic finds the grid, works out the numbering,
+reads the clue text, and lets you solve it on screen. It's built for Hebrew puzzles
+(right-to-left, such as "תרתי משמע") and also handles left-to-right ones.
+
+## How it works
+
+1. **Load a picture.** On a phone: *Choose a picture*, *Browse files*, or share a screenshot to
+   Decryptic from any app. On a TV: *Send from phone*, which shows a QR code and a local address. Open
+   it on a phone on the same Wi-Fi network and upload the picture (the same page can also store the
+   API key, so you don't have to type it with the remote).
+2. **Find the grid.** The grid is found on the device (no network needed): large connected structures
+   that are framed on all four sides are candidates, best first. If the page has several puzzles, use
+   *Another grid*, or drag the frame (on a TV: select the picture, press OK to pick an edge, and move
+   it with the arrows).
+3. **Check the grid.** Rows and columns are counted from the regular spacing of the grid lines, and a
+   cell is a block when its middle is mostly dark. Black cells are tinted red over the picture, with
+   the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
+   switch between right-to-left and left-to-right.
+4. **Read the clues.** With an Anthropic API key (Settings), Claude (`claude-opus-5-5`) transcribes the
+   clues of *that* puzzle from the whole page, matched to the grid's numbered entries. You can correct
+   or type any clue yourself. Without a key, you type the clues you need.
+5. **Solve.**
+   - Tapping a cell selects an entry. When the cell belongs to both an across and a down entry, you
+     get the one that isn't solved yet, or the across (horizontal) one when both or neither are.
+     Tapping another cell of the entry that's already selected only moves the cursor.
+   - Double-tap a cell (on a TV, press OK twice) to switch between its across and down entries.
+   - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
+     along.
+   - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
+     the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
+     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step through the clues. Progress is saved
+     automatically.
+
+## Build and run
+
+The Gradle setup matches AshdodTV: Gradle 9.2.1, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, the same
+Gradle properties, SDK 35, Compose BOM 2024.12.01, a Gradle daemon on JDK 25
+(`gradle/gradle-daemon-jvm.properties`), and the OneDrive build-folder redirect. Android Studio's bundled
+JDK is all you need.
+
+**From Android Studio:** open the folder, pick your TV as the target device, and run **app**.
+
+**From the command line:**
+
+```powershell
+.\gradlew :app:assembleRelease
+adb connect <tv-ip>:5555
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+Inside OneDrive, build output goes to `%LOCALAPPDATA%\GradleBuilds\Decryptic\...` (see the root
+`build.gradle.kts`).
+
+Debug and release builds are both signed with the sideload key in `keystore/` (SHA-1
+`F8:49:C9:93:24:8A:F8:1D:95:7C:DE:47:85:7E:3C:5E:DF:DA:67:43`), so any build can update a copy that's
+already installed. The key is for sideloading only, not for an app store. The single APK installs on
+phones, tablets and Android TV (it has a Leanback launcher entry and a TV banner). It needs Android 8.0
+or later (minSdk 26, for the date/time APIs the Anthropic SDK uses), where AshdodTV goes down to 6.0.
+
+### API key
+
+Create a key at [console.anthropic.com](https://console.anthropic.com) and paste it in *Settings*, or,
+on a TV, on the *Send from phone* page. The key is stored only in the app's private storage. Pictures
+are sent to the Anthropic API only when the clues are read; each read is a single request with two
+images (the page and the grid crop). If a safety filter declines a request, the API is asked to retry
+it on a fallback model.
+
+## Tests
+
+```powershell
+.\gradlew :app:testDebugUnitTest
+```
+
+Unlike AshdodTV, the tests run on Android Studio's JDK 25: this project uses Robolectric 4.18, which
+supports it.
+
+- `GridTest`, `SolveStateTest`: right-to-left numbering, and the tap, double-tap, typing and arrow-key
+  rules.
+- `GridDetectorTest`: grid finding and reading on synthetic newspaper pages (several sizes, loose crops,
+  low resolution).
+- `ClueReaderTest`: the Claude request and the parsing of its answer (no network).
+- `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest`: Robolectric tests
+  that tap the rendered grid and write screenshots of every screen, at phone and TV sizes, to
+  `app/build/screenshots/`.
+
+To also check detection on a real picture (newspaper pages aren't committed), convert it to raw 8-bit
+grey, name it `<anything>_<width>x<height>.gray`, and point `DECRYPTIC_SAMPLE_GRAY` at it. Optionally
+set `DECRYPTIC_SAMPLE_PATTERN` to the expected rows, comma-separated, with `#` for blocks and `.` for
+white cells.
+
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `model/` | `Grid` (numbering, entries), `Puzzle` (saved data), `SolveState` (selection and typing rules) |
+| `imaging/` | `GridDetector` and `LumaImage` (plain Kotlin, unit tested), `Images` (Android decoding/encoding) |
+| `claude/ClueReader.kt` | The Claude API call that reads the clues |
+| `server/UploadServer.kt` | The small web server behind *Send from phone* |
+| `data/` | Puzzle files and settings |
+| `ui/` | Jetpack Compose screens: home, receive, crop, grid check, clues, solve, settings |
+
+## Limitations
+
+- Photos taken at an angle aren't straightened; the grid lines need to be roughly horizontal and
+  vertical. Screenshots and flat scans work best.
+- There is no answer checking: the app doesn't know the solutions.
