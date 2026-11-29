@@ -64,8 +64,15 @@ object Images {
         return LumaImage.fromArgb(bitmap.width, bitmap.height, px)
     }
 
+    /** PNG of [region], scaled down so the longest side is at most [maxDim]; for crisp print like titles. */
+    fun png(bitmap: Bitmap, region: IntRect, maxDim: Int = 1200): ByteArray =
+        encode(bitmap, region, maxDim, Bitmap.CompressFormat.PNG, 100)
+
     /** JPEG of [region] (whole bitmap when null), scaled down so the longest side is at most [maxDim]. */
-    fun jpeg(bitmap: Bitmap, region: IntRect? = null, maxDim: Int = 2000, quality: Int = 88): ByteArray {
+    fun jpeg(bitmap: Bitmap, region: IntRect? = null, maxDim: Int = 2000, quality: Int = 88): ByteArray =
+        encode(bitmap, region, maxDim, Bitmap.CompressFormat.JPEG, quality)
+
+    private fun encode(bitmap: Bitmap, region: IntRect?, maxDim: Int, format: Bitmap.CompressFormat, quality: Int): ByteArray {
         val r = (region ?: IntRect(0, 0, bitmap.width, bitmap.height)).clampTo(bitmap.width, bitmap.height)
         var part = if (r.left == 0 && r.top == 0 && r.width == bitmap.width && r.height == bitmap.height) {
             bitmap
@@ -77,6 +84,6 @@ object Images {
             val s = maxDim.toFloat() / longest
             part = Bitmap.createScaledBitmap(part, max(1, (part.width * s).roundToInt()), max(1, (part.height * s).roundToInt()), true)
         }
-        return ByteArrayOutputStream().also { part.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+        return ByteArrayOutputStream().also { part.compress(format, quality, it) }.toByteArray()
     }
 }

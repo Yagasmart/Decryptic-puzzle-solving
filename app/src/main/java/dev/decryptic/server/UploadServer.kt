@@ -148,7 +148,7 @@ class UploadServer(
             else -> {
                 // Most likely an old address or a mistyped code: say so on the TV.
                 if (req.method == "GET") onVisit(Visit(who, Visit.Kind.WRONG_ADDRESS))
-                respond(out, 404, "text/plain", "Not found. Use the address shown on the TV.".toByteArray())
+                respond(out, 404, "text/plain; charset=utf-8", NOT_FOUND.toByteArray())
             }
         }
     }
@@ -174,6 +174,7 @@ class UploadServer(
     }
 
     companion object {
+        private const val NOT_FOUND = "לא נמצא. השתמשו בכתובת שמוצגת בטלוויזיה.\nNot found. Use the address shown on the TV."
         private const val MAX_HEADER = 16 * 1024
         private const val MAX_IMAGE = 40L * 1024 * 1024
 
@@ -194,50 +195,99 @@ class UploadServer(
                 .distinct()
         }.getOrDefault(emptyList())
 
-        fun defaultPage(token: String): String = UPLOAD_PAGE
+        fun defaultPage(token: String): String = uploadPage(hebrew = true)
     }
 }
 
+/** Words on the phone's page, in the app's language. */
+private class PageText(
+    val lang: String,
+    val dir: String,
+    val title: String,
+    val heading: String,
+    val pick: String,
+    val send: String,
+    val sending: String,
+    val sent: String,
+    val failed: String,
+    val keySummary: String,
+    val keyExplain: String,
+    val saveKey: String,
+    val keySaved: String,
+)
+
+private val HEBREW_PAGE = PageText(
+    lang = "he",
+    dir = "rtl",
+    title = "Decryptic – שליחת תשבץ",
+    heading = "שליחת תשבץ לטלוויזיה",
+    pick = "📷 בחרו צילום או צילום מסך של התשבץ",
+    send = "שליחה לטלוויזיה",
+    sending = "שולח…",
+    sent = "✓ נשלח! הסתכלו בטלוויזיה.",
+    failed = "השליחה נכשלה: ",
+    keySummary = "מפתח API של Anthropic (לא חובה)",
+    keyExplain = "הטלוויזיה יכולה להיעזר ב-Claude כדי לקרוא את ההגדרות. הדביקו כאן את המפתח במקום להקליד אותו בשלט.",
+    saveKey = "שמירת המפתח בטלוויזיה",
+    keySaved = "✓ המפתח נשמר בטלוויזיה",
+)
+
+private val ENGLISH_PAGE = PageText(
+    lang = "en",
+    dir = "ltr",
+    title = "Decryptic – send a puzzle",
+    heading = "Send a puzzle to the TV",
+    pick = "📷 Choose a photo or screenshot of the puzzle",
+    send = "Send to TV",
+    sending = "Sending…",
+    sent = "✓ Sent! Look at the TV.",
+    failed = "Failed: ",
+    keySummary = "Anthropic API key (optional)",
+    keyExplain = "The TV can use Claude to read the clue text. Paste your key here instead of typing it with the remote.",
+    saveKey = "Save key on TV",
+    keySaved = "✓ Saved on the TV",
+)
+
 /** The page the phone sees. Plain HTML + fetch(), sending the raw file as the request body. */
-private val UPLOAD_PAGE = """
+fun uploadPage(hebrew: Boolean): String {
+    val t = if (hebrew) HEBREW_PAGE else ENGLISH_PAGE
+    return """
 <!doctype html>
-<html lang="en">
+<html lang="${t.lang}" dir="${t.dir}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Decryptic – send a puzzle</title>
+<title>${t.title}</title>
 <style>
   :root { color-scheme: light dark; --accent: #e0a92e; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; padding: 20px 16px 40px; max-width: 560px; margin-inline: auto; line-height: 1.45; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  p.he { direction: rtl; margin-top: 0; opacity: .8; }
   .card { border: 1px solid #8884; border-radius: 14px; padding: 16px; margin: 16px 0; }
   label.pick { display: block; text-align: center; padding: 28px 12px; border: 2px dashed #8888; border-radius: 12px; cursor: pointer; }
   input[type=file] { display: none; }
   img#preview { display: none; max-width: 100%; margin-top: 12px; border-radius: 8px; }
   button { font: inherit; font-weight: 600; width: 100%; padding: 14px; margin-top: 12px; border: 0; border-radius: 10px; background: var(--accent); color: #1f2a44; }
   button:disabled { opacity: .5; }
-  input[type=password] { font: inherit; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #8886; }
+  input[type=password] { font: inherit; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #8886; direction: ltr; }
   #status, #keyStatus { margin-top: 10px; font-weight: 600; }
   summary { cursor: pointer; font-weight: 600; }
 </style>
 </head>
 <body>
-<h1>Send a puzzle to the TV</h1>
-<p class="he">שליחת תשבץ לטלוויזיה</p>
+<h1>${t.heading}</h1>
 <div class="card">
-  <label class="pick" for="file">📷 Choose a photo or screenshot of the puzzle<br><span dir="rtl">בחרו צילום או צילום מסך של התשבץ</span></label>
+  <label class="pick" for="file">${t.pick}</label>
   <input id="file" type="file" accept="image/*">
   <img id="preview" alt="">
-  <button id="send" disabled>Send to TV · שליחה</button>
+  <button id="send" disabled>${t.send}</button>
   <div id="status"></div>
 </div>
 <div class="card">
   <details>
-    <summary>Anthropic API key (optional) · מפתח API</summary>
-    <p>The TV uses Claude to read the clue text. Paste your key here instead of typing it with the remote.</p>
+    <summary>${t.keySummary}</summary>
+    <p>${t.keyExplain}</p>
     <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
-    <button id="sendKey">Save key on TV · שמירה</button>
+    <button id="sendKey">${t.saveKey}</button>
     <div id="keyStatus"></div>
   </details>
 </div>
@@ -256,12 +306,12 @@ private val UPLOAD_PAGE = """
     const f = file.files[0];
     if (!f) return;
     send.disabled = true;
-    status.textContent = 'Sending… · שולח…';
+    status.textContent = '${t.sending}';
     try {
       const r = await fetch(location.pathname.replace(/\/$/, '') + '/image', { method: 'POST', body: f, headers: { 'Content-Type': f.type || 'application/octet-stream' } });
-      status.textContent = r.ok ? '✓ Sent! Look at the TV. · נשלח! הסתכלו בטלוויזיה.' : 'Failed: ' + r.status;
+      status.textContent = r.ok ? '${t.sent}' : '${t.failed}' + r.status;
     } catch (e) {
-      status.textContent = 'Failed: ' + e;
+      status.textContent = '${t.failed}' + e;
     }
     send.disabled = false;
   });
@@ -271,13 +321,14 @@ private val UPLOAD_PAGE = """
     if (!key) return;
     try {
       const r = await fetch(location.pathname.replace(/\/$/, '') + '/key', { method: 'POST', body: key, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      s.textContent = r.ok ? '✓ Saved on the TV · נשמר' : 'Failed: ' + r.status;
+      s.textContent = r.ok ? '${t.keySaved}' : '${t.failed}' + r.status;
       if (r.ok) document.getElementById('key').value = '';
     } catch (e) {
-      s.textContent = 'Failed: ' + e;
+      s.textContent = '${t.failed}' + e;
     }
   });
 </script>
 </body>
 </html>
 """.trimIndent()
+}

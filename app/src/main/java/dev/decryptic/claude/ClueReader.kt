@@ -35,7 +35,7 @@ sealed interface ClueReadResult {
     data class Success(val clues: List<Clue>, val title: String, val notes: String) : ClueReadResult
     data class Failure(val reason: Reason, val detail: String = "") : ClueReadResult
 
-    enum class Reason { NO_KEY, BAD_KEY, NO_ACCESS, RATE_LIMITED, NETWORK, REFUSED, TRUNCATED, SERVER, UNREADABLE }
+    enum class Reason { NO_KEY, BAD_KEY, NO_ACCESS, RATE_LIMITED, NETWORK, REFUSED, TRUNCATED, SERVER, UNREADABLE, DEVICE_FAILED }
 }
 
 /**
@@ -43,7 +43,12 @@ sealed interface ClueReadResult {
  * Claude gets the whole page (the clues are around the grid), a crop of the grid so it knows which
  * puzzle on the page is meant, and the list of numbered entries so it can file each clue correctly.
  */
-class ClueReader(private val apiKey: String, private val model: String = MODEL) {
+class ClueReader(
+    private val apiKey: String,
+    private val model: String = MODEL,
+    /** Language for Claude's "notes", which the app shows as is. */
+    private val notesInHebrew: Boolean = true,
+) {
 
     suspend fun read(pageJpeg: ByteArray, gridJpeg: ByteArray, grid: Grid): ClueReadResult {
         if (apiKey.isBlank()) return ClueReadResult.Failure(ClueReadResult.Reason.NO_KEY)
@@ -77,7 +82,7 @@ class ClueReader(private val apiKey: String, private val model: String = MODEL) 
         MessageCreateParams.builder()
             .model(model)
             .maxTokens(16000L)
-            .system(SYSTEM_PROMPT)
+            .system(SYSTEM_PROMPT + NOTES_LANGUAGE + (if (notesInHebrew) "Hebrew." else "English."))
             .outputConfig(
                 OutputConfig.builder()
                     .effort(OutputConfig.Effort.MEDIUM)
@@ -153,6 +158,8 @@ class ClueReader(private val apiKey: String, private val model: String = MODEL) 
 
     companion object {
         const val MODEL = "claude-sonnet-5-5"
+
+        private const val NOTES_LANGUAGE = "\n\nWrite \"notes\" in "
 
         val SYSTEM_PROMPT = """
             You read crossword clues from photos and screenshots of newspaper puzzles. You get the whole page and, separately, a crop of the grid of the one puzzle the user is solving.

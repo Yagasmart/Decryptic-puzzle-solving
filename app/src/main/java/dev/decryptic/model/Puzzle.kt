@@ -136,6 +136,11 @@ data class Puzzle(
     val letters: List<String> = List(rows * cols) { "" },
     /** File name (inside the puzzles folder) of the image the puzzle came from, if kept. */
     val imageFile: String? = null,
+    /**
+     * Picture of the title printed above the grid. Shown as the puzzle's name while [title] is blank,
+     * i.e. when the title couldn't be read as text and the user didn't type one.
+     */
+    val titleImageFile: String? = null,
 ) {
     val grid: Grid by lazy { Grid(rows, cols, blocks, rightToLeft) }
 

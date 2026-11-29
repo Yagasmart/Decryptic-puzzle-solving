@@ -1,6 +1,10 @@
 package dev.decryptic.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,15 +29,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.decryptic.R
+import dev.decryptic.data.AppLanguage
 import dev.decryptic.imaging.Images
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit) {
+fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit, onLanguage: (AppLanguage) -> Unit = {}) {
     val stack by vm.stack.collectAsStateWithLifecycle()
     val puzzles by vm.puzzles.collectAsStateWithLifecycle()
     val apiKey by vm.settings.apiKey.collectAsStateWithLifecycle()
+    val language by vm.settings.language.collectAsStateWithLifecycle()
+    val guideShown by vm.settings.guideShown.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val puzzle by vm.puzzle.collectAsStateWithLifecycle()
     val solve by vm.solve.collectAsStateWithLifecycle()
@@ -56,7 +63,6 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
             when (stack.last()) {
                 Screen.Home -> HomeScreen(
                     puzzles = puzzles,
-                    hasApiKey = apiKey.isNotBlank(),
                     actions = HomeActions(
                         onPickImage = onPickImage,
                         onBrowseFiles = onBrowseFiles,
@@ -64,6 +70,7 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                         onSettings = { vm.navigate(Screen.Settings) },
                         onOpen = vm::openPuzzle,
                         onDelete = vm::deletePuzzle,
+                        loadTitleImage = { p -> loadImage(vm.titleImageFile(p)) },
                     ),
                 )
                 Screen.Receive -> {
@@ -84,6 +91,7 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                         draft = d,
                         hasApiKey = apiKey.isNotBlank(),
                         onRead = vm::readClues,
+                        onReadDevice = vm::readCluesOnDevice,
                         onEdit = vm::setDraftClue,
                         onTitle = vm::setDraftTitle,
                         onSettings = { vm.navigate(Screen.Settings) },
@@ -98,6 +106,8 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                         SolveScreen(
                             puzzle = p,
                             state = s,
+                            showGuide = !guideShown,
+                            onGuideDismissed = vm::markGuideShown,
                             actions = SolveActions(
                                 onBack = { vm.back() },
                                 onTap = { vm.tapCell(it) },
@@ -112,12 +122,15 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                                 loadPicture = {
                                     vm.imageFile(p)?.let { f -> withContext(Dispatchers.IO) { Images.decode(f) } }
                                 },
+                                loadTitleImage = { q -> loadImage(vm.titleImageFile(q)) },
                             ),
                         )
                     }
                 }
                 Screen.Settings -> SettingsScreen(
                     apiKey = apiKey,
+                    language = language,
+                    onLanguage = onLanguage,
                     onSaveKey = vm::saveApiKey,
                     onReceive = { vm.navigate(Screen.Receive) },
                     onBack = { vm.back() },
@@ -140,6 +153,10 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         }
     }
+}
+
+private suspend fun loadImage(file: File?): ImageBitmap? = file?.let { f ->
+    withContext(Dispatchers.IO) { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }
 }
 
 private fun messageText(m: UserMessage): Int = when (m) {

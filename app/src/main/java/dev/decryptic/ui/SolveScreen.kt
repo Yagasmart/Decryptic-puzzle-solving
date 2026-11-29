@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -41,7 +42,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +56,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -92,17 +98,45 @@ class SolveActions(
     val onNextEntry: (forward: Boolean) -> Unit,
     val onEditClue: (Entry, String, String) -> Unit,
     val loadPicture: suspend () -> Bitmap?,
+    val loadTitleImage: suspend (Puzzle) -> ImageBitmap? = { null },
 )
 
 @Composable
-fun SolveScreen(puzzle: Puzzle, state: SolveState, actions: SolveActions, modifier: Modifier = Modifier) {
+fun SolveScreen(
+    puzzle: Puzzle,
+    state: SolveState,
+    actions: SolveActions,
+    modifier: Modifier = Modifier,
+    /** Open the how-to guide right away (the first time a puzzle is opened). */
+    showGuide: Boolean = false,
+    onGuideDismissed: () -> Unit = {},
+) {
+    var guideOpen by remember { mutableStateOf(showGuide) }
     val tv = LocalIsTv.current
     val gridFocus = remember { FocusRequester() }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var showPicture by remember { mutableStateOf(false) }
     val entry = state.selectedEntry
 
-    val onGridKey: (KeyEvent) -> Boolean = { e -> handleGridKey(e, state, actions) }
+    // TV: OK on a cell selects its entry, then focus moves to the keyboard to type. The move waits out the
+    // double-press window so that OK twice still switches across/down. Arrows (or Back) return to the grid.
+    val keyboardFocus = remember { KeyboardFocus() }
+    var okPresses by remember { mutableIntStateOf(0) }
+    var keyboardHasFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(okPresses) {
+        if (okPresses > 0) {
+            delay(SolveState.DOUBLE_TAP_MILLIS + 50)
+            keyboardFocus.request()
+        }
+    }
+    BackHandler(enabled = tv && keyboardHasFocus) { runCatching { gridFocus.requestFocus() } }
+    val onGridKey: (KeyEvent) -> Boolean = { e ->
+        val handled = handleGridKey(e, state, actions)
+        if (tv && handled && e.type == KeyEventType.KeyDown && e.key in OK_KEYS && e.nativeKeyEvent.repeatCount == 0) {
+            okPresses++
+        }
+        handled
+    }
 
     BoxWithConstraints(modifier.fillMaxSize().padding(screenPadding())) {
         val landscape = maxWidth > maxHeight
@@ -112,18 +146,24 @@ fun SolveScreen(puzzle: Puzzle, state: SolveState, actions: SolveActions, modifi
                 onLetter = actions.onLetter,
                 onBackspace = actions.onBackspace,
                 onSwitch = actions.onSwitch,
-                modifier = m,
+                modifier = m.onFocusChanged { keyboardHasFocus = it.hasFocus },
                 keyHeight = if (tv) 38.dp else 44.dp,
                 backspaceLabel = stringResource(R.string.key_backspace),
                 switchLabel = stringResource(R.string.key_switch),
+                focus = keyboardFocus,
             )
         }
         val topBar: @Composable () -> Unit = {
-            TopBar(puzzle.title, onBack = actions.onBack) {
+            TopBar(
+                puzzle.textTitle(),
+                onBack = actions.onBack,
+                titleContent = { PuzzleTitle(puzzle, actions.loadTitleImage, MaterialTheme.typography.titleLarge, 40.dp) },
+            ) {
                 if (puzzle.imageFile != null) {
                     RingIconButton(Icons.Filled.Search, stringResource(R.string.show_picture), { showPicture = true })
                 }
                 RingIconButton(Icons.Filled.Edit, stringResource(R.string.edit_clue), { editing = entry }, enabled = entry != null)
+                RingIconButton(Icons.Filled.Info, stringResource(R.string.guide_title), { guideOpen = true })
             }
         }
         val clueBar: @Composable () -> Unit = {
@@ -179,7 +219,16 @@ fun SolveScreen(puzzle: Puzzle, state: SolveState, actions: SolveActions, modifi
         )
     }
     if (showPicture) PictureDialog(actions.loadPicture) { showPicture = false }
+    if (guideOpen) {
+        SolveGuide(onDismiss = {
+            guideOpen = false
+            onGuideDismissed()
+            runCatching { gridFocus.requestFocus() }
+        })
+    }
 }
+
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 private fun handleGridKey(e: KeyEvent, state: SolveState, actions: SolveActions): Boolean {
     if (e.type != KeyEventType.KeyDown) return false

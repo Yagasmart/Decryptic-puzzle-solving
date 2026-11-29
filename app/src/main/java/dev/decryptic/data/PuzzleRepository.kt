@@ -40,5 +40,6 @@ class PuzzleRepository(private val dir: File) {
     suspend fun delete(puzzle: Puzzle) = withContext(Dispatchers.IO) {
         File(dir, "${puzzle.id}.json").delete()
         puzzle.imageFile?.let { File(dir, it).delete() }
+        puzzle.titleImageFile?.let { File(dir, it).delete() }
     }
 }

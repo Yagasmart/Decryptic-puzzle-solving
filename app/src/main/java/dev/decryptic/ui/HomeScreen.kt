@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -60,10 +61,11 @@ class HomeActions(
     val onSettings: () -> Unit,
     val onOpen: (Puzzle) -> Unit,
     val onDelete: (Puzzle) -> Unit,
+    val loadTitleImage: suspend (Puzzle) -> ImageBitmap? = { null },
 )
 
 @Composable
-fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, modifier: Modifier = Modifier) {
+fun HomeScreen(puzzles: List<Puzzle>, actions: HomeActions, modifier: Modifier = Modifier) {
     val tv = LocalIsTv.current
     var confirmDelete by remember { mutableStateOf<Puzzle?>(null) }
     BoxWithConstraints(modifier.fillMaxSize().padding(screenPadding())) {
@@ -89,7 +91,8 @@ fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, 
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val buttons: List<@Composable (Modifier) -> Unit> = buildList {
-                    val receive: @Composable (Modifier) -> Unit = { m -> PrimaryButton(stringResource(R.string.receive_from_phone), actions.onReceive, m, Icons.AutoMirrored.Filled.Send) }
+                    // On TV the remote starts here, whatever the layout direction.
+                    val receive: @Composable (Modifier) -> Unit = { m -> PrimaryButton(stringResource(R.string.receive_from_phone), actions.onReceive, m.initialFocus(), Icons.AutoMirrored.Filled.Send) }
                     val pick: @Composable (Modifier) -> Unit = { m ->
                         if (tv) SecondaryButton(stringResource(R.string.pick_image), actions.onPickImage, m, Icons.Filled.Add)
                         else PrimaryButton(stringResource(R.string.pick_image), actions.onPickImage, m, Icons.Filled.Add)
@@ -104,21 +107,6 @@ fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, 
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                         buttons.forEach { it(Modifier.fillMaxWidth()) }
-                    }
-                }
-            }
-            if (!hasApiKey) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(14.dp)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(if (tv) R.string.no_key_hint_tv else R.string.no_key_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            SecondaryButton(stringResource(R.string.settings), actions.onSettings)
-                        }
                     }
                 }
             }
@@ -141,7 +129,7 @@ fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, 
                 }
             }
             items(puzzles, key = { it.id }) { p ->
-                PuzzleCard(p, onOpen = { actions.onOpen(p) }, onDelete = { confirmDelete = p })
+                PuzzleCard(p, actions.loadTitleImage, onOpen = { actions.onOpen(p) }, onDelete = { confirmDelete = p })
             }
         }
     }
@@ -149,7 +137,7 @@ fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, 
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_message, p.title)) },
+            text = { Text(stringResource(R.string.delete_message, p.textTitle())) },
             confirmButton = { TextButton(onClick = { actions.onDelete(p); confirmDelete = null }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -157,7 +145,7 @@ fun HomeScreen(puzzles: List<Puzzle>, hasApiKey: Boolean, actions: HomeActions, 
 }
 
 @Composable
-private fun PuzzleCard(p: Puzzle, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun PuzzleCard(p: Puzzle, loadTitleImage: suspend (Puzzle) -> ImageBitmap?, onOpen: () -> Unit, onDelete: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,13 +160,7 @@ private fun PuzzleCard(p: Puzzle, onOpen: () -> Unit, onDelete: () -> Unit) {
                 MiniGrid(p, Modifier.size(56.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        p.title,
-                        style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    PuzzleTitle(p, loadTitleImage, MaterialTheme.typography.titleMedium, 26.dp)
                     val progress = p.progress()
                     Text(
                         DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(p.updatedAt)) + " · " +
@@ -209,7 +191,12 @@ private fun MiniGrid(p: Puzzle, modifier: Modifier) {
                 if (p.blocks.getOrElse(i) { false }) {
                     drawRect(colors.block, androidx.compose.ui.geometry.Offset(c * cw, r * ch), androidx.compose.ui.geometry.Size(cw, ch))
                 } else if (p.letters.getOrElse(i) { "" }.isNotEmpty()) {
-                    drawRect(colors.entry, androidx.compose.ui.geometry.Offset(c * cw, r * ch), androidx.compose.ui.geometry.Size(cw, ch))
+                    // A filled cell shows a dot, so the thumbnail shows how far the puzzle is solved.
+                    drawCircle(
+                        colors.letter,
+                        radius = minOf(cw, ch) * 0.24f,
+                        center = androidx.compose.ui.geometry.Offset((c + 0.5f) * cw, (r + 0.5f) * ch),
+                    )
                 }
             }
         }

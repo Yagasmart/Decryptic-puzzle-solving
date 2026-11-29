@@ -13,13 +13,18 @@ import androidx.lifecycle.viewModelScope
 import dev.decryptic.claude.ClueReadResult
 import dev.decryptic.claude.ClueReader
 import dev.decryptic.data.PuzzleRepository
+import dev.decryptic.data.AppLanguage
 import dev.decryptic.data.Settings
+import dev.decryptic.imaging.ClueColumns
+import dev.decryptic.ocr.DeviceClueReader
+import dev.decryptic.server.uploadPage
 import dev.decryptic.imaging.GridDetection
 import dev.decryptic.imaging.GridDetector
 import dev.decryptic.imaging.Images
 import dev.decryptic.imaging.IntRect
 import dev.decryptic.imaging.LumaImage
 import dev.decryptic.imaging.NormRect
+import dev.decryptic.imaging.TitleStrip
 import dev.decryptic.model.Cell
 import dev.decryptic.model.Clue
 import dev.decryptic.model.Direction
@@ -59,9 +64,10 @@ sealed interface Screen {
 /** Where reading the clues with Claude stands. */
 sealed interface ClueStatus {
     data object Idle : ClueStatus
-    data object Reading : ClueStatus
-    data class Done(val notes: String, val unmatched: List<Clue>) : ClueStatus
-    data class Failed(val reason: ClueReadResult.Reason, val detail: String) : ClueStatus
+    /** [onDevice]: read by Tesseract on this device rather than by Claude. */
+    data class Reading(val onDevice: Boolean) : ClueStatus
+    data class Done(val notes: String, val unmatched: List<Clue>, val onDevice: Boolean = false) : ClueStatus
+    data class Failed(val reason: ClueReadResult.Reason, val detail: String, val onDevice: Boolean = false) : ClueStatus
 }
 
 /** A puzzle being imported from a picture, before it is saved. */
@@ -78,6 +84,8 @@ data class Draft(
     val clues: List<Clue> = emptyList(),
     val clueStatus: ClueStatus = ClueStatus.Idle,
     val title: String = "",
+    /** Where the title printed above the grid is, in bitmap pixels; null when there is none. */
+    val titleRect: IntRect? = null,
 ) {
     val grid: Grid? get() = detection?.let { Grid(it.rows, it.cols, it.blocks, rightToLeft) }
 }
@@ -184,6 +192,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun imageFile(p: Puzzle): File? = p.imageFile?.let { repo.imageFile(it) }?.takeIf { it.exists() }
 
+    fun titleImageFile(p: Puzzle): File? = p.titleImageFile?.let { repo.imageFile(it) }?.takeIf { it.exists() }
+
     // ---- Import ----
 
     fun importUri(uri: Uri) {
@@ -239,10 +249,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = BusyReason.DETECTING
             val region = d.crop.toPixels(d.luma.width, d.luma.height)
             val found = withContext(Dispatchers.Default) { GridDetector.detect(d.luma, region) }
-            _busy.value = null
             val detection = found ?: evenGrid(region, 13, 13)
+            val titleRect = withContext(Dispatchers.Default) { TitleStrip.find(d.luma, detection.bounds) }
+            _busy.value = null
             if (found == null || found.confidence < 0.25f) _message.value = UserMessage.GridUnclear
-            _draft.value = d.copy(detection = detection)
+            _draft.value = d.copy(detection = detection, titleRect = titleRect)
             navigate(Screen.GridEdit)
         }
     }
@@ -265,7 +276,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val region = det.bounds
             val redone = withContext(Dispatchers.Default) { GridDetector.detectWithSize(d.luma, region, r, c) }
-            _draft.update { it?.copy(detection = redone ?: evenGrid(region, r, c)) }
+            val detection = redone ?: evenGrid(region, r, c)
+            val titleRect = withContext(Dispatchers.Default) { TitleStrip.find(d.luma, detection.bounds) }
+            _draft.update { it?.copy(detection = detection, titleRect = titleRect) }
         }
     }
 
@@ -286,7 +299,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         navigate(Screen.Clues)
-        if (d.clues.isEmpty() && settings.apiKey.value.isNotBlank()) readClues()
+        if (d.clues.isEmpty()) {
+            // With an API key Claude reads the clues; without one, they're read on the device.
+            if (settings.apiKey.value.isNotBlank()) readClues() else readCluesOnDevice()
+        }
     }
 
     fun readClues() {
@@ -294,13 +310,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val grid = d.grid ?: return
         val key = settings.apiKey.value
         clueJob?.cancel()
-        _draft.update { it?.copy(clueStatus = ClueStatus.Reading) }
+        _draft.update { it?.copy(clueStatus = ClueStatus.Reading(onDevice = false)) }
         clueJob = viewModelScope.launch {
             val (page, gridJpeg) = withContext(Dispatchers.Default) {
                 val crop = ClueReader.gridCrop(d.detection!!.bounds, d.bitmap.width, d.bitmap.height)
                 Images.jpeg(d.bitmap, maxDim = 2000) to Images.jpeg(d.bitmap, crop, maxDim = 1000)
             }
-            val result = ClueReader(key).read(page, gridJpeg, grid)
+            val result = ClueReader(key, notesInHebrew = settings.language.value == AppLanguage.HEBREW).read(page, gridJpeg, grid)
             _draft.update { cur ->
                 cur ?: return@update null
                 when (result) {
@@ -315,6 +331,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     is ClueReadResult.Failure -> cur.copy(clueStatus = ClueStatus.Failed(result.reason, result.detail))
+                }
+            }
+        }
+    }
+
+    /** Reads the clues with Tesseract on the device: free and offline, a little less accurate than Claude. */
+    fun readCluesOnDevice() {
+        val d = _draft.value ?: return
+        val grid = d.grid ?: return
+        val det = d.detection ?: return
+        clueJob?.cancel()
+        _draft.update { it?.copy(clueStatus = ClueStatus.Reading(onDevice = true)) }
+        clueJob = viewModelScope.launch {
+            val bounds = det.bounds
+            val (layout, scale) = withContext(Dispatchers.Default) {
+                // The clues end where the next puzzle on the page starts, if there is one.
+                val nextGrid = d.candidates
+                    .map { it.toPixels(d.luma.width, d.luma.height) }
+                    .filter { it.top > bounds.bottom }
+                    .minOfOrNull { it.top } ?: d.luma.height
+                ClueColumns.find(d.luma, bounds, d.titleRect, nextGrid, d.rightToLeft) to ClueColumns.ocrScale(bounds, det.rows)
+            }
+            val result = DeviceClueReader(getApplication()).read(d.bitmap, layout, scale, grid)
+            _draft.update { cur ->
+                cur ?: return@update null
+                when (result) {
+                    is ClueReadResult.Success -> cur.copy(clues = result.clues, clueStatus = ClueStatus.Done("", emptyList(), onDevice = true))
+                    is ClueReadResult.Failure -> cur.copy(clueStatus = ClueStatus.Failed(result.reason, result.detail, onDevice = true))
                 }
             }
         }
@@ -341,11 +385,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis()
             val id = UUID.randomUUID().toString().take(8)
             val imageName = "$id.jpg"
+            val titleImageName = d.titleRect?.let { "$id-title.png" }
             withContext(Dispatchers.IO) {
                 runCatching { repo.imageFile(imageName).writeBytes(Images.jpeg(d.bitmap, maxDim = Images.MAX_DECODE, quality = 90)) }
+                if (titleImageName != null && d.titleRect != null) {
+                    runCatching { repo.imageFile(titleImageName).writeBytes(Images.png(d.bitmap, d.titleRect)) }
+                }
             }
-            val title = d.title.ifBlank {
-                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))
+            // A typed or Claude-read title wins. Otherwise the printed title is shown as a picture (blank
+            // text title), and when there's no printed title either, the puzzle is named after the date.
+            val title = d.title.trim().ifBlank {
+                if (titleImageName != null) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))
             }
             val puzzle = Puzzle(
                 id = id,
@@ -357,6 +407,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 rightToLeft = d.rightToLeft,
                 clues = d.clues,
                 imageFile = imageName,
+                titleImageFile = titleImageName,
             )
             repo.save(puzzle)
             d.sourceFile.delete()
@@ -438,6 +489,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val dir = File(getApplication<Application>().cacheDir, "received")
         val s = UploadServer(
             saveDir = dir,
+            pageHtml = { uploadPage(hebrew = settings.language.value == AppLanguage.HEBREW) },
             onImage = { file -> viewModelScope.launch { importFile(file) } },
             onApiKey = { key ->
                 viewModelScope.launch {
@@ -464,6 +516,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Settings ----
+
+    fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    fun markGuideShown() = settings.setGuideShown()
 
     fun saveApiKey(key: String) {
         settings.setApiKey(key)

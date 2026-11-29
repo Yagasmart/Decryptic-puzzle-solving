@@ -1,5 +1,17 @@
 package dev.decryptic.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
+import dev.decryptic.model.Puzzle
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -111,7 +123,13 @@ fun RingIconButton(icon: ImageVector, description: String, onClick: () -> Unit, 
 
 /** Title row with an optional back arrow (hidden on TV, where the remote has a Back key). */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun TopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    titleContent: (@Composable () -> Unit)? = null,
+    actions: @Composable () -> Unit = {},
+) {
     val tv = LocalIsTv.current
     Row(
         modifier.fillMaxWidth().height(if (tv) 56.dp else 56.dp).padding(horizontal = 4.dp),
@@ -122,14 +140,18 @@ fun TopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, 
         } else {
             Spacer(Modifier.width(12.dp))
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        if (titleContent != null) {
+            Box(Modifier.weight(1f)) { titleContent() }
+        } else {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { actions() }
     }
 }
@@ -149,5 +171,47 @@ fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun PuzzleDirection(rightToLeft: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         content()
+    }
+}
+
+fun puzzleDate(millis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
+
+/** The puzzle's name in words when it has one; otherwise its printed title as a picture, or the date. */
+fun Puzzle.textTitle(): String = title.ifBlank { puzzleDate(createdAt) }
+
+/**
+ * The puzzle's name: the text title when there is one (typed, or read by Claude), otherwise the picture of
+ * the title printed above the grid, otherwise the date.
+ */
+@Composable
+fun PuzzleTitle(
+    puzzle: Puzzle,
+    loadTitleImage: suspend (Puzzle) -> ImageBitmap?,
+    style: TextStyle,
+    imageHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val image by produceState<ImageBitmap?>(null, puzzle.id, puzzle.titleImageFile, puzzle.title) {
+        value = if (puzzle.title.isBlank() && puzzle.titleImageFile != null) loadTitleImage(puzzle) else null
+    }
+    val picture = image
+    if (puzzle.title.isBlank() && picture != null) {
+        Image(
+            picture,
+            contentDescription = stringResource(R.string.printed_title),
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterStart,
+            // Fit inside the space given (never wider), up to imageHeight tall, aligned to the start.
+            modifier = modifier.fillMaxWidth().height(imageHeight),
+        )
+    } else {
+        Text(
+            puzzle.textTitle(),
+            style = style.copy(textDirection = TextDirection.Content),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
     }
 }

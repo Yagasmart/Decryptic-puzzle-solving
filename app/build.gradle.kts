@@ -102,6 +102,9 @@ dependencies {
     implementation("com.anthropic:anthropic-java:3.14.0")
     // QR code for the "send from phone" page on TV.
     implementation("com.google.zxing:core:3.5.3")
+    // On-device OCR (Tesseract 5.4.1) for reading Hebrew clues without an API key. The Hebrew model
+    // (tessdata_best heb.traineddata, Apache-2.0) is in assets/tessdata.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.8.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

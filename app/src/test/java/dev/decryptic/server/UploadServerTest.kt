@@ -50,7 +50,7 @@ class UploadServerTest {
     fun `serves the page and reports the visit`() {
         val reply = exchange("GET /${server.token} HTTP/1.1\r\nHost: tv\r\n\r\n".toByteArray())
         assertTrue(reply, reply.startsWith("HTTP/1.1 200"))
-        assertTrue(reply.contains("Send a puzzle to the TV"))
+        assertTrue(reply.contains("שליחת תשבץ לטלוויזיה")) // the page is in Hebrew unless the app is set to English
         waitFor { visits.isNotEmpty() }
         assertEquals(UploadServer.Visit.Kind.PAGE_OPENED, visits.single().kind)
         assertEquals("127.0.0.1", visits.single().address)

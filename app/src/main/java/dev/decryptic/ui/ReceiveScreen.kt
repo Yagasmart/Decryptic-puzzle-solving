@@ -63,7 +63,6 @@ fun ReceiveScreen(state: ReceiveState?, onBack: () -> Unit, modifier: Modifier =
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(stringResource(R.string.receive_step3), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.receive_key_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                 Text(stringResource(R.string.receive_waiting), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)

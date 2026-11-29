@@ -6,6 +6,8 @@ Take a screenshot or photo of a crossword page, and Decryptic finds the grid, wo
 reads the clue text, and lets you solve it on screen. It's built for Hebrew puzzles
 (right-to-left, such as "תרתי משמע") and also handles left-to-right ones.
 
+The app is in Hebrew by default, whatever the device language; English can be chosen in *Settings*.
+
 ## How it works
 
 1. **Load a picture.** On a phone: *Choose a picture*, *Browse files*, or share a screenshot to
@@ -20,22 +22,35 @@ reads the clue text, and lets you solve it on screen. It's built for Hebrew puzz
    cell is a block when its middle is mostly dark. Black cells are tinted red over the picture, with
    the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
    switch between right-to-left and left-to-right.
-4. **Read the clues.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes the
-   clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads the
-   title printed above the grid, which becomes the puzzle's name unless you type your own. You can
-   correct or type any clue yourself. Without a key, you type the clues you need, and the puzzle is named
-   after the date. Each read costs roughly 3–5 US cents.
+4. **Read the clues.** Two ways; you can correct or type any clue yourself either way.
+   - **On the device (default, free, offline).** The clue columns around the grid are found by their
+     blank gutters (coloured banners are painted out), read with Tesseract's Hebrew model, split at the
+     "מאוזן"/"מאונך" headings and at each numbered clue, and matched to the grid's entries in order,
+     using each printed length such as "(4,3)" as a check. OCR often drops the first digit of "11." or
+     "20.", so the printed numbers aren't trusted. On a sample newspaper screenshot this filed all 24
+     clues correctly and got 20 exactly right; the misses were look-alike letters (ד/ר) and a "1,500?".
+     About 3 s on the emulator; expect longer on a TV box.
+   - **With Claude.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes
+     the clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads
+     the title printed above the grid, which becomes the puzzle's name. Each read costs roughly
+     3–5 US cents.
+
+   Without a text title, the puzzle is named with a picture of the title printed above the grid (or the
+   date, if there is none).
 5. **Solve.**
    - Tapping a cell selects an entry. When the cell belongs to both an across and a down entry, you
      get the one that isn't solved yet, or the across (horizontal) one when both or neither are.
      Tapping another cell of the entry that's already selected only moves the cursor.
-   - Double-tap a cell (on a TV, press OK twice) to switch between its across and down entries.
+   - Double-tap a cell to switch between its across and down entries.
+   - **On a TV remote:** OK on a cell selects its entry and then moves focus to the keyboard (after a
+     third of a second, so that OK pressed twice still switches across/down). Type with OK on the keys;
+     the arrows, or Back, return to the grid, and returning to the keyboard lands on the last key used.
    - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
      along.
    - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
      the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
-     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step through the clues. Progress is saved
-     automatically.
+     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step
+     through the clues. Progress is saved automatically.
 
 ## Build and run
 
@@ -84,10 +99,14 @@ supports it.
   rules.
 - `GridDetectorTest`: grid finding and reading on synthetic newspaper pages (several sizes, loose crops,
   low resolution).
+- `TitleStripTest`, `ClueColumnsTest`: finding the printed title and the clue columns around the grid.
+- `OcrClueParserTest`: turning OCR text (with typical OCR flaws) into clues filed under the right entries.
 - `ClueReaderTest`: the Claude request and the parsing of its answer (no network).
-- `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest`: Robolectric tests
-  that tap the rendered grid and write screenshots of every screen, at phone and TV sizes, to
-  `app/build/screenshots/`.
+- `UploadServerTest`: the "send from phone" server on a real socket.
+- `TvNavigationTest`: OK on a cell moves focus to the keyboard; typing; Back returns to the grid.
+- `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest` and their Hebrew
+  (right-to-left) counterparts: Robolectric tests that tap the rendered grid and write screenshots of
+  every screen, at phone and TV sizes, to `app/build/screenshots/`.
 
 To also check detection on a real picture (newspaper pages aren't committed), convert it to raw 8-bit
 grey, name it `<anything>_<width>x<height>.gray`, and point `DECRYPTIC_SAMPLE_GRAY` at it. Optionally
@@ -110,3 +129,9 @@ white cells.
 - Photos taken at an angle aren't straightened; the grid lines need to be roughly horizontal and
   vertical. Screenshots and flat scans work best.
 - There is no answer checking: the app doesn't know the solutions.
+
+## Third-party data
+
+On-device OCR uses [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) (Apache-2.0)
+and the Hebrew model `heb.traineddata` from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best)
+(Apache-2.0), bundled in `app/src/main/assets/tessdata/`.

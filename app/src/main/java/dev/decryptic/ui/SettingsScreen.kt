@@ -24,12 +24,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.decryptic.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import dev.decryptic.claude.ClueReader
+import dev.decryptic.data.AppLanguage
 import dev.decryptic.ui.theme.LocalIsTv
 
 @Composable
 fun SettingsScreen(
     apiKey: String,
+    language: AppLanguage,
+    onLanguage: (AppLanguage) -> Unit,
     onSaveKey: (String) -> Unit,
     onReceive: () -> Unit,
     onBack: () -> Unit,
@@ -42,6 +47,13 @@ fun SettingsScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((lang, label) in listOf(AppLanguage.HEBREW to R.string.language_hebrew, AppLanguage.ENGLISH to R.string.language_english)) {
+                    if (lang == language) PrimaryButton(stringResource(label), { onLanguage(lang) }, icon = Icons.Filled.Check)
+                    else SecondaryButton(stringResource(label), { onLanguage(lang) })
+                }
+            }
             Text(stringResource(R.string.api_key_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.api_key_explain, ClueReader.MODEL), style = MaterialTheme.typography.bodyMedium)
             OutlinedTextField(

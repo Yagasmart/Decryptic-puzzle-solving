@@ -33,6 +33,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.stringResource
+import dev.decryptic.R
 import dev.decryptic.model.Cell
 import dev.decryptic.model.Grid
 import dev.decryptic.model.Selection
@@ -58,6 +60,7 @@ fun CrosswordGrid(
 ) {
     val colors = LocalGridColors.current
     val tv = LocalIsTv.current
+    val description = stringResource(R.string.grid_description)
     val measurer = rememberTextMeasurer()
     var focused by remember { mutableStateOf(false) }
     val entryCells = remember(grid, selection) {
@@ -76,7 +79,7 @@ fun CrosswordGrid(
             modifier
                 .aspectRatio(grid.cols / grid.rows.toFloat())
                 .testTag("grid")
-                .semantics { contentDescription = "crossword grid" }
+                .semantics { contentDescription = description }
                 .then(keyModifier)
                 .pointerInput(grid, onCellTap) {
                     detectTapGestures { o ->

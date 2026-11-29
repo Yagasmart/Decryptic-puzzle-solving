@@ -44,6 +44,7 @@ private class Harness(puzzle: Puzzle) {
         onNextEntry = { state = state.nextEntry(it) },
         onEditClue = { _, _, _ -> },
         loadPicture = { null },
+        loadTitleImage = { p -> if (p.titleImageFile != null) sampleTitleImage() else null },
     )
 }
 
@@ -100,6 +101,23 @@ class PhoneSolveScreenTest {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "iw-ldrtl-w960dp-h540dp-land-television-xhdpi")
+class TvSolveScreenHebrewTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `tv layout in hebrew`() {
+        val h = Harness(partlySolved().copy(title = "", titleImageFile = "sample-title.png"))
+        h.state = h.state.selectEntry(h.puzzle.grid.entry(EntryKey(9, Direction.ACROSS))!!)
+        compose.setContent { DecrypticTheme(isTv = true) { Surface { SolveScreen(h.puzzle, h.state, h.actions) } } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$screenshots/he-tv-solve.png")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-land-television-xhdpi")
 class TvSolveScreenTest {
     @get:Rule
@@ -107,7 +125,8 @@ class TvSolveScreenTest {
 
     @Test
     fun `tv layout`() {
-        val h = Harness(partlySolved())
+        // No text title: the header shows the picture of the printed title.
+        val h = Harness(partlySolved().copy(title = "", titleImageFile = "sample-title.png"))
         h.state = h.state.selectEntry(h.puzzle.grid.entry(EntryKey(9, Direction.ACROSS))!!)
         compose.setContent { DecrypticTheme(isTv = true) { Surface { SolveScreen(h.puzzle, h.state, h.actions) } } }
         compose.waitForIdle()

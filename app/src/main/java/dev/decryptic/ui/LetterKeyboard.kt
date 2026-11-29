@@ -17,6 +17,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +43,22 @@ private val LATIN_ROWS = listOf(
     "ZXCVBNM".map { it.toString() },
 )
 
+/**
+ * Lets the solve screen move D-pad focus onto the keyboard: to the key used last, or the first key.
+ * Remember one per screen.
+ */
+class KeyboardFocus {
+    internal val requesters = LinkedHashMap<String, FocusRequester>()
+    internal var last: String? = null
+
+    internal fun requesterFor(label: String) = requesters.getOrPut(label) { FocusRequester() }
+
+    fun request() {
+        val target = last?.let { requesters[it] } ?: requesters.values.firstOrNull() ?: return
+        runCatching { target.requestFocus() }
+    }
+}
+
 const val KEY_BACKSPACE = "⌫"
 const val KEY_SWITCH = "⇄"
 
@@ -57,8 +76,16 @@ fun LetterKeyboard(
     keyHeight: Dp = 44.dp,
     backspaceLabel: String,
     switchLabel: String,
+    focus: KeyboardFocus? = null,
 ) {
     val rows = if (hebrew) HEBREW_ROWS else LATIN_ROWS
+    @Composable
+    fun Key(label: String, description: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
+        val m = if (focus == null) modifier else modifier
+            .focusRequester(focus.requesterFor(label))
+            .onFocusChanged { if (it.isFocused) focus.last = label }
+        KeyButton(label, description, m, accent, onClick)
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             rows.forEachIndexed { i, row ->
@@ -76,7 +103,7 @@ fun LetterKeyboard(
 }
 
 @Composable
-private fun Key(label: String, description: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
+private fun KeyButton(label: String, description: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(8.dp)
     Surface(
