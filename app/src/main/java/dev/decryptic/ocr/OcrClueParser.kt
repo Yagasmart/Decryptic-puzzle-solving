@@ -89,7 +89,9 @@ object OcrClueParser {
     /** Parses the columns and files the clues under the grid's entries. */
     fun read(columns: List<String>, grid: Grid): List<Clue> {
         val raw = parse(columns)
-        val haveDirections = raw.any { it.direction != null }
+        // Both headings must have been read; if one was misread, file all the clues in grid order instead
+        // (all across clues come first, then the down ones), which the alignment handles just as well.
+        val haveDirections = raw.any { it.direction == Direction.ACROSS } && raw.any { it.direction == Direction.DOWN }
         val pairs = if (haveDirections) {
             align(raw.filter { it.direction != Direction.DOWN }, grid.across) +
                 align(raw.filter { it.direction == Direction.DOWN }, grid.down)

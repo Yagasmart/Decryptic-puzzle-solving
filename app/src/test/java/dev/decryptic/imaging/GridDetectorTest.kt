@@ -100,17 +100,18 @@ class GridDetectorTest {
         assertEquals(Samples.hebrewPattern, result.pattern())
     }
 
-    /**
-     * Runs only when DECRYPTIC_SAMPLE_GRAY points at a real puzzle picture converted to raw 8-bit grey
-     * (file name ending in _<width>x<height>.gray). Real newspaper pages are not part of the repo.
-     */
+    /** Runs only with DECRYPTIC_SAMPLE_GRAY (see TestPages.realSamples): every real page has the known grid. */
     @Test
-    fun `real sample image`() {
-        val path = System.getenv("DECRYPTIC_SAMPLE_GRAY")
-        assumeTrue(path != null && File(path).exists())
-        val file = File(path!!)
-        val (w, h) = Regex("""_(\d+)x(\d+)\.gray$""").find(file.name)!!.destructured
-        val img = LumaImage(w.toInt(), h.toInt(), file.readBytes())
+    fun `real sample images`() {
+        val samples = TestPages.realSamples()
+        assumeTrue(samples.isNotEmpty())
+        for ((name, img) in samples) {
+            println("== $name")
+            checkRealPage(img)
+        }
+    }
+
+    private fun checkRealPage(img: LumaImage) {
         val candidates = GridDetector.findCandidates(img)
         for (c in candidates) {
             val d = GridDetector.detect(img, c)
@@ -119,6 +120,7 @@ class GridDetectorTest {
         val result = GridDetector.detect(img, candidates.first())!!
         println("best: ${result.rows}x${result.cols} confidence=${result.confidence} bounds=${result.bounds}")
         result.pattern().forEach(::println)
+        assertTrue("not the known grid", KnownGrids.match(result) != null)
         val expected = System.getenv("DECRYPTIC_SAMPLE_PATTERN")
         if (expected != null) assertEquals(expected.split(','), result.pattern())
     }

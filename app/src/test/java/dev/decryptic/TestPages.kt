@@ -67,12 +67,17 @@ object TestPages {
     }
 
 
-    /** The real sample picture when DECRYPTIC_SAMPLE_GRAY is set (raw grey, name ending _WxH.gray), else null. */
-    fun realSample(): LumaImage? {
-        val path = System.getenv("DECRYPTIC_SAMPLE_GRAY") ?: return null
-        val file = File(path)
-        if (!file.exists()) return null
-        val (w, h) = Regex("""_(\d+)x(\d+)\.gray$""").find(file.name)?.destructured ?: return null
-        return LumaImage(w.toInt(), h.toInt(), file.readBytes())
+    /**
+     * Real puzzle pages, when DECRYPTIC_SAMPLE_GRAY lists them (raw grey files named ..._WxH.gray, separated
+     * by the platform's path separator). Newspaper pages are not part of the repository.
+     */
+    fun realSamples(): List<Pair<String, LumaImage>> {
+        val paths = System.getenv("DECRYPTIC_SAMPLE_GRAY") ?: return emptyList()
+        return paths.split(File.pathSeparatorChar).map(::File).filter { it.exists() }.mapNotNull { file ->
+            val (w, h) = Regex("""_(\d+)x(\d+)\.gray$""").find(file.name)?.destructured ?: return@mapNotNull null
+            file.name to LumaImage(w.toInt(), h.toInt(), file.readBytes())
+        }
     }
+
+    fun realSample(): LumaImage? = realSamples().firstOrNull()?.second
 }

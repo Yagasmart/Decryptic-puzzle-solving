@@ -7,10 +7,14 @@ import kotlin.math.roundToInt
 /**
  * Where the clue text is around a grid, as columns in reading order, ready for OCR.
  *
- * Newspaper puzzles print their clues in columns next to and below the grid. The page around the grid is
- * searched for vertical gutters (x ranges with no ink) to split it into columns. A column beside the grid
- * runs from the title down; a column under the grid starts below it. Rows with a coloured background
- * (banners such as "more puzzles inside") are ignored when looking for gutters and blanked before OCR.
+ * Hebrew newspaper puzzles (such as "תרתי משמע") print the across clues in a column to the right of the
+ * grid; the down clues continue below them in that column and then in the columns under the grid. So:
+ *  - the clue area ends at the first separator line under the grid (or the next puzzle's grid);
+ *  - the right-hand column is whatever is printed beside the grid, measured on the grid's own rows where
+ *    nothing else can interfere, and it runs from the title down to the end of the clue area;
+ *  - the area under the grid, left of that column, is split into columns at its blank gutters.
+ * Rows with a coloured background (banners such as "more puzzles inside") are ignored when looking for
+ * gutters and painted out before OCR. Pages that don't fit this shape fall back to a general gutter search.
  */
 object ClueColumns {
     data class Layout(
@@ -26,22 +30,153 @@ object ClueColumns {
     /**
      * @param grid the grid's outer frame.
      * @param title the printed title above the grid, if found; the clue area starts at its top.
-     * @param bottomLimit where the clue area must end, e.g. the top of the next puzzle's grid.
+     * @param bottomLimit where the clue area must end at the latest, e.g. the top of the next puzzle's grid.
      */
     fun find(img: LumaImage, grid: IntRect, title: IntRect?, bottomLimit: Int, rightToLeft: Boolean): Layout {
-        val w = img.width
         val cell = max(8, grid.height / 12)
         val top = max(0, title?.top ?: (grid.top - grid.height / 7))
-        val bottom = min(img.height, max(grid.bottom + 1, bottomLimit))
+        val limit = min(img.height, max(grid.bottom + 1, bottomLimit))
+        val bottom = separatorBelow(img, grid, cell, limit) ?: limit
         val margin = max(2, cell / 6)
         val gridZone = IntRect(grid.left - margin, min(top, grid.top) - margin, grid.right + margin, grid.bottom + margin)
-
         fun masked(x: Int, y: Int): Boolean =
             (y in gridZone.top until gridZone.bottom && x in gridZone.left until gridZone.right) ||
                 (title != null && y in title.top until title.bottom && x in title.left until title.right)
 
-        // 1. Banner rows: a coloured background (mid-tone, neither paper nor ink) across much of the page.
-        //    Text on paper has mid-tones only at glyph edges, so it never gets close.
+        val banner = bannerRows(img, top, bottom, cell, ::masked)
+        val columns = (if (rightToLeft) besideAndBelow(img, grid, gridZone, top, bottom, cell, banner) else null)
+            ?: generic(img, grid, gridZone, top, bottom, cell, banner, rightToLeft, ::masked)
+        return Layout(columns, bannerRects(img, banner, top, bottom))
+    }
+
+    /** Clues right of the grid (across, then the start of down), then the columns under the grid. */
+    private fun besideAndBelow(
+        img: LumaImage, grid: IntRect, gridZone: IntRect, top: Int, bottom: Int, cell: Int, banner: BooleanArray,
+    ): List<IntRect>? {
+        val w = img.width
+        // 1. The right-hand column: ink beside the grid, on the grid's rows only.
+        val beside = IntArray(w)
+        for (y in grid.top until grid.bottom) for (x in gridZone.right until w) if (img[x, y] < INK) beside[x]++
+        val xs = (gridZone.right until w).filter { beside[it] >= 2 }
+        if (xs.isEmpty() || xs.last() - xs.first() < cell * 2) return null
+        // Below the grid the same column may reach a little further left (longer lines): widen it up to the
+        // gutter that separates it from the next column, so no line ends get cut.
+        val minGutter = max(3, cell / 8)
+        val inkBelow = IntArray(w)
+        for (y in gridZone.bottom until bottom) if (!banner[y]) for (x in 0 until xs.first()) if (img[x, y] < INK) inkBelow[x]++
+        var left = xs.first()
+        var blankRun = 0
+        for (x in xs.first() - 1 downTo 0) {
+            if (inkBelow[x] > 2) { left = x; blankRun = 0 } else if (++blankRun >= minGutter) break
+        }
+        val right = trimVertically(img, IntRect(max(0, left - 3), top, min(w, xs.last() + 4), bottom), banner)
+            ?: return null
+
+        // 2. Under the grid, left of that column: split at blank gutters (a stray mark or two allowed).
+        val belowTop = gridZone.bottom
+        val belowRight = max(0, right.left - 2)
+        val ink = IntArray(w)
+        var rows = 0
+        for (y in belowTop until bottom) {
+            if (banner[y]) continue
+            rows++
+            for (x in 0 until belowRight) if (img[x, y] < INK) ink[x]++
+        }
+        val below = if (rows == 0) emptyList() else {
+            runsOfInk(ink, belowRight, 2, max(3, cell / 8))
+                .filter { it.last - it.first + 1 >= cell * 2 }
+                .mapNotNull { r -> trimVertically(img, IntRect(max(0, r.first - 2), belowTop, min(belowRight, r.last + 3), bottom), banner) }
+                .sortedByDescending { it.right }
+        }
+        return listOf(right) + below
+    }
+
+    /** General case: gutters across the whole clue area (grid and title masked). */
+    private fun generic(
+        img: LumaImage, grid: IntRect, gridZone: IntRect, top: Int, bottom: Int, cell: Int, banner: BooleanArray,
+        rightToLeft: Boolean, masked: (Int, Int) -> Boolean,
+    ): List<IntRect> {
+        val w = img.width
+        val ink = IntArray(w)
+        var rows = 0
+        for (y in top until bottom) {
+            if (banner[y]) continue
+            rows++
+            for (x in 0 until w) if (img[x, y] < INK && !masked(x, y)) ink[x]++
+        }
+        if (rows == 0) return emptyList()
+        val columns = runsOfInk(ink, w, 1, max(3, cell / 8)).filter { it.last - it.first + 1 >= cell * 2 }.mapNotNull { r ->
+            val besideGrid = r.last < grid.left || r.first > grid.right
+            val colTop = if (besideGrid) top else gridZone.bottom
+            trimVertically(img, IntRect(max(0, r.first - 2), colTop, min(w, r.last + 3), bottom), banner)
+        }
+        return if (rightToLeft) columns.sortedByDescending { it.right } else columns.sortedBy { it.left }
+    }
+
+    /** x runs where ink[x] > tolerance, split at gaps of at least minGutter. */
+    private fun runsOfInk(ink: IntArray, width: Int, tolerance: Int, minGutter: Int): List<IntRange> {
+        val runs = mutableListOf<IntRange>()
+        var start = -1
+        var blank = 0
+        for (x in 0..width) {
+            val inked = x < width && ink[x] > tolerance
+            if (inked) {
+                if (start < 0) start = x
+                blank = 0
+            } else if (start >= 0) {
+                blank++
+                if (blank >= minGutter || x == width) {
+                    runs += start until (x - blank + 1)
+                    start = -1
+                    blank = 0
+                }
+            }
+        }
+        return runs
+    }
+
+    /**
+     * The first separator line under the grid (such as the dotted rule before the next puzzle): a thin row
+     * whose ink runs across nearly the whole page with only small gaps (dots), with little ink just above
+     * and below. A row through text has wide gaps (between columns, at line ends), so it never qualifies.
+     */
+    fun separatorBelow(img: LumaImage, grid: IntRect, cell: Int, limit: Int): Int? {
+        val w = img.width
+        val maxGap = max(6, w / 90)
+        fun inkShare(y: Int): Float {
+            if (y < 0 || y >= img.height) return 0f
+            var n = 0
+            for (x in 0 until w step 2) if (img[x, y] < INK) n++
+            return n / (w / 2f)
+        }
+        fun isRule(y: Int): Boolean {
+            var first = -1
+            var last = -1
+            var widestGap = 0
+            var gap = 0
+            for (x in 0 until w) {
+                if (img[x, y] < INK) {
+                    if (first < 0) first = x else widestGap = max(widestGap, gap)
+                    last = x
+                    gap = 0
+                } else {
+                    gap++
+                }
+            }
+            return first >= 0 && last - first >= w * 0.85f && widestGap <= maxGap
+        }
+        val near = max(5, cell / 8)
+        for (y in grid.bottom + cell until limit) {
+            val share = inkShare(y)
+            if (share < 0.3f) continue
+            if (inkShare(y - near) < share * 0.4f && inkShare(y + near) < share * 0.4f && isRule(y)) return y
+        }
+        return null
+    }
+
+    /** Rows with a coloured background (mid-tone, neither paper nor ink) across much of the page. */
+    private fun bannerRows(img: LumaImage, top: Int, bottom: Int, cell: Int, masked: (Int, Int) -> Boolean): BooleanArray {
+        val w = img.width
         val banner = BooleanArray(img.height)
         for (y in top until bottom) {
             var midTone = 0
@@ -49,8 +184,7 @@ object ClueColumns {
             for (x in 0 until w step 2) {
                 if (masked(x, y)) continue
                 counted++
-                val v = img[x, y]
-                if (v in INK until PAPER) midTone++
+                if (img[x, y] in INK until PAPER) midTone++
             }
             banner[y] = counted >= w / 6 && midTone > counted * 0.35
         }
@@ -72,57 +206,21 @@ object ClueColumns {
                 runStart = -1
             }
         }
+        return banner
+    }
 
-        // 2. Ink per x over the whole clue area (beside and below the grid), ignoring the grid and banners.
-        val ink = IntArray(w)
-        var rows = 0
-        for (y in top until bottom) {
-            if (banner[y]) continue
-            rows++
-            for (x in 0 until w) if (img[x, y] < INK && !masked(x, y)) ink[x]++
-        }
-        if (rows == 0) return Layout(emptyList(), emptyList())
-
-        // 3. Columns are x runs with ink, separated by gutters of at least minGutter blank pixels.
-        // A gutter is truly blank; a column's ragged line ends still count as part of it.
-        val minGutter = max(3, cell / 8)
-        val speckle = 1
-        val runs = mutableListOf<IntRange>()
-        var start = -1
-        var blank = 0
-        for (x in 0..w) {
-            val inked = x < w && ink[x] > speckle
-            if (inked) {
-                if (start < 0) start = x
-                blank = 0
-            } else if (start >= 0) {
-                blank++
-                if (blank >= minGutter || x == w) {
-                    runs += start until (x - blank + 1)
-                    start = -1
-                    blank = 0
-                }
-            }
-        }
-        val minWidth = cell * 2
-        val columns = runs.filter { it.last - it.first + 1 >= minWidth }.map { r ->
-            val besideGrid = r.last < grid.left || r.first > grid.right
-            val colTop = if (besideGrid) top else gridZone.bottom
-            trimVertically(img, IntRect(max(0, r.first - 2), colTop, min(w, r.last + 3), bottom), banner)
-        }.filterNotNull()
-
-        val ordered = if (rightToLeft) columns.sortedByDescending { it.right } else columns.sortedBy { it.left }
-        val banners = mutableListOf<IntRect>()
+    private fun bannerRects(img: LumaImage, banner: BooleanArray, top: Int, bottom: Int): List<IntRect> {
+        val rects = mutableListOf<IntRect>()
         var b = -1
         for (y in top..bottom) {
             val isBanner = y < bottom && banner[y]
             if (isBanner && b < 0) b = y
             if (!isBanner && b >= 0) {
-                bannerExtent(img, b, y)?.let { banners += it }
+                bannerExtent(img, b, y)?.let { rects += it }
                 b = -1
             }
         }
-        return Layout(ordered, banners)
+        return rects
     }
 
     /**

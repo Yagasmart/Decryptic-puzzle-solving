@@ -37,15 +37,19 @@ class TitleStripTest {
         assertNull(TitleStrip.find(c.image(), IntRect(100, 300, 500, 650)))
     }
 
-    /** Runs only with DECRYPTIC_SAMPLE_GRAY (see GridDetectorTest): the printed title bar is at y ≈ 255..292. */
+    /** Runs only with DECRYPTIC_SAMPLE_GRAY: on real pages the title bar sits just above the grid. */
     @Test
-    fun `real sample title`() {
-        val img = TestPages.realSample()
-        assumeTrue(img != null)
-        val grid = GridDetector.detect(img!!, GridDetector.findCandidates(img).first())!!.bounds
-        val title = TitleStrip.find(img, grid)
-        println("title strip: $title (grid $grid)")
-        assertNotNull(title)
-        assertTrue("$title", title!!.top in 238..262 && title.bottom in 288..305)
+    fun `real sample titles`() {
+        val samples = TestPages.realSamples()
+        assumeTrue(samples.isNotEmpty())
+        for ((name, img) in samples) {
+            val grid = GridDetector.detect(img, GridDetector.findCandidates(img).first())!!.bounds
+            val title = TitleStrip.find(img, grid)
+            println("$name: title strip $title (grid $grid)")
+            assertNotNull(name, title)
+            val gh = grid.height
+            assertTrue("$name $title", title!!.bottom <= grid.top && title.bottom >= grid.top - gh / 5)
+            assertTrue("$name $title", title.height in (gh / 20)..(gh / 6) && title.width > grid.width / 2)
+        }
     }
 }

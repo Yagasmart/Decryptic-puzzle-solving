@@ -18,18 +18,23 @@ The app is in Hebrew by default, whatever the device language; English can be ch
    that are framed on all four sides are candidates, best first. If the page has several puzzles, use
    *Another grid*, or drag the frame (on a TV: select the picture, press OK to pick an edge, and move
    it with the arrows).
-3. **Check the grid.** Rows and columns are counted from the regular spacing of the grid lines, and a
-   cell is a block when its middle is mostly dark. Black cells are tinted red over the picture, with
+3. **Check the grid.** "תרתי משמע" uses the same 11×11 grid every week, so a detected grid that matches
+   it (a few misread cells at most) is used exactly, and the app goes straight from the picture to the
+   clues; the framing and grid-check screens stay one Back away. Other grids: rows and columns are
+   counted from the regular spacing of the grid lines, and a cell is a block when its middle is mostly
+   dark. Black cells are tinted red over the picture, with
    the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
    switch between right-to-left and left-to-right.
 4. **Read the clues.** Two ways; you can correct or type any clue yourself either way.
-   - **On the device (default, free, offline).** The clue columns around the grid are found by their
-     blank gutters (coloured banners are painted out), read with Tesseract's Hebrew model, split at the
-     "מאוזן"/"מאונך" headings and at each numbered clue, and matched to the grid's entries in order,
-     using each printed length such as "(4,3)" as a check. OCR often drops the first digit of "11." or
-     "20.", so the printed numbers aren't trusted. On a sample newspaper screenshot this filed all 24
-     clues correctly and got 20 exactly right; the misses were look-alike letters (ד/ר) and a "1,500?".
-     About 3 s on the emulator; expect longer on a TV box.
+   - **On the device (default, free, offline).** The clues follow the page's fixed layout: the across
+     clues are in the column right of the grid, and the down clues continue below them and then in the
+     two columns under the grid, down to the dotted separator line. Each column is read with
+     Tesseract's Hebrew model (coloured banners painted out), split at the "מאוזן"/"מאונך" headings and
+     at each numbered clue, and matched to the grid's entries in order, using each printed length such
+     as "(4,3)" as a check. OCR often drops the first digit of "11." or "20.", so the printed numbers
+     aren't trusted. On two full-size screenshots (#2238, #2239) this filed all 24 clues correctly
+     with every length right, and got 21 and 22 exactly right; the misses were single look-alike
+     letters (ד/ר, ב/נ) and a "1,500?". About 3.5 s on the emulator; expect longer on a TV box.
    - **With Claude.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes
      the clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads
      the title printed above the grid, which becomes the puzzle's name. Each read costs roughly

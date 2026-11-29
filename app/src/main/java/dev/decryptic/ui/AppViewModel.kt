@@ -22,6 +22,7 @@ import dev.decryptic.imaging.GridDetection
 import dev.decryptic.imaging.GridDetector
 import dev.decryptic.imaging.Images
 import dev.decryptic.imaging.IntRect
+import dev.decryptic.imaging.KnownGrids
 import dev.decryptic.imaging.LumaImage
 import dev.decryptic.imaging.NormRect
 import dev.decryptic.imaging.TitleStrip
@@ -214,8 +215,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val bmp = Images.decode(file) ?: return@runCatching null
                     val luma = Images.toLuma(bmp)
-                    val candidates = GridDetector.findCandidates(luma).map { it.toNorm(luma.width, luma.height) }
-                    Triple(bmp, luma, candidates)
+                    val boxes = GridDetector.findCandidates(luma)
+                    Loaded(bmp, luma, boxes.map { it.toNorm(luma.width, luma.height) }, recognizeKnownGrid(luma, boxes))
                 }.getOrNull()
             }
             _busy.value = null
@@ -223,12 +224,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _message.value = UserMessage.CannotOpenImage
                 return@launch
             }
-            val (bmp, luma, candidates) = loaded
-            val crop = candidates.firstOrNull()?.let { pad(it, 0.01f) } ?: NormRect(0.05f, 0.05f, 0.95f, 0.95f)
-            _draft.value = Draft(file, bmp, luma, candidates, 0, crop)
+            val known = loaded.known
+            val index = known?.index ?: 0
+            val crop = loaded.candidates.getOrNull(index)?.let { pad(it, 0.01f) } ?: NormRect(0.05f, 0.05f, 0.95f, 0.95f)
+            _draft.value = Draft(
+                file, loaded.bitmap, loaded.luma, loaded.candidates, index, crop,
+                detection = known?.detection, titleRect = known?.titleRect,
+            )
             if (_stack.value.last() == Screen.Receive) replaceTop(Screen.Crop) else navigate(Screen.Crop)
             stopReceiving()
+            // The known grid was found: no need to frame or check it. Both steps stay one Back away.
+            if (known != null) {
+                navigate(Screen.GridEdit)
+                confirmGrid()
+            }
         }
+    }
+
+    private class Loaded(val bitmap: Bitmap, val luma: LumaImage, val candidates: List<NormRect>, val known: KnownGrid?)
+
+    private class KnownGrid(val index: Int, val detection: GridDetection, val titleRect: IntRect?)
+
+    /** The first candidate that is a known grid (e.g. this week's "תרתי משמע"), with its blocks made exact. */
+    private fun recognizeKnownGrid(luma: LumaImage, boxes: List<IntRect>): KnownGrid? {
+        boxes.take(3).forEachIndexed { i, box ->
+            val found = GridDetector.detect(luma, box) ?: return@forEachIndexed
+            val blocks = KnownGrids.match(found) ?: return@forEachIndexed
+            val detection = found.copy(blocks = blocks)
+            return KnownGrid(i, detection, TitleStrip.find(luma, detection.bounds))
+        }
+        return null
     }
 
     private fun pad(r: NormRect, by: Float) = NormRect(r.left - by, r.top - by, r.right + by, r.bottom + by).normalized()
@@ -249,12 +274,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = BusyReason.DETECTING
             val region = d.crop.toPixels(d.luma.width, d.luma.height)
             val found = withContext(Dispatchers.Default) { GridDetector.detect(d.luma, region) }
-            val detection = found ?: evenGrid(region, 13, 13)
+            // A known grid (a few misread cells at most) is used exactly and needs no manual check.
+            val knownBlocks = found?.let { KnownGrids.match(it) }
+            val detection = when {
+                found == null -> evenGrid(region, 13, 13)
+                knownBlocks != null -> found.copy(blocks = knownBlocks)
+                else -> found
+            }
             val titleRect = withContext(Dispatchers.Default) { TitleStrip.find(d.luma, detection.bounds) }
             _busy.value = null
-            if (found == null || found.confidence < 0.25f) _message.value = UserMessage.GridUnclear
+            if (knownBlocks == null && (found == null || found.confidence < 0.25f)) _message.value = UserMessage.GridUnclear
             _draft.value = d.copy(detection = detection, titleRect = titleRect)
             navigate(Screen.GridEdit)
+            if (knownBlocks != null) confirmGrid()
         }
     }
 

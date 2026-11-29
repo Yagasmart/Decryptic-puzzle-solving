@@ -22,24 +22,33 @@ class ClueColumnsTest {
         assertTrue("$below", below.left in 30..46 && below.top >= 666 && below.right < 560)
     }
 
-    /** With DECRYPTIC_SAMPLE_GRAY: the real page has a right column beside the grid and two columns under it. */
+    /** With DECRYPTIC_SAMPLE_GRAY: each real page has a right column beside the grid and two columns under it. */
     @Test
     fun `real sample columns`() {
-        val img = TestPages.realSample()
-        assumeTrue(img != null)
-        img!!
+        val samples = TestPages.realSamples()
+        assumeTrue(samples.isNotEmpty())
+        for ((name, img) in samples) {
+            println("== $name")
+            checkRealColumns(img)
+        }
+    }
+
+    private fun checkRealColumns(img: LumaImage) {
         val candidates = GridDetector.findCandidates(img)
         val grid = GridDetector.detect(img, candidates.first())!!.bounds
         val nextGrid = candidates.drop(1).map { it.top }.filter { it > grid.bottom }.minOrNull() ?: img.height
         val layout = ClueColumns.find(img, grid, TitleStrip.find(img, grid), nextGrid, rightToLeft = true)
         println("columns: ${layout.columns}\nbanners: ${layout.banners}")
-        // The yellow "more puzzles" banner under the grid doesn't reach the right-hand column.
-        assertTrue("${layout.banners}", layout.banners.isNotEmpty() && layout.banners.all { it.right < 600 })
-        assertEquals(3, layout.columns.size)
+        assertEquals("${layout.columns}", 3, layout.columns.size)
         val (right, middle, left) = layout.columns
-        fun near(a: Int, b: Int, tol: Int = 15) = abs(a - b) <= tol
-        assertTrue("$right", near(right.left, 610) && near(right.right, 912) && right.top < 260 && right.bottom > 1120)
-        assertTrue("$middle", near(middle.left, 325) && near(middle.right, 600) && middle.top > 822)
-        assertTrue("$left", near(left.left, 30) && near(left.right, 300) && left.top > 822)
+        // Across (and the first down clues) beside the grid, from above it to below it.
+        assertTrue("$right", right.left > grid.right && right.top < grid.top && right.bottom > grid.bottom)
+        // Two down columns under the grid, right to left, side by side.
+        assertTrue("$middle $left", middle.top >= grid.bottom && left.top >= grid.bottom && left.right <= middle.left)
+        assertTrue("$middle", middle.right <= right.left)
+        // The yellow "more puzzles" banner under the grid doesn't reach the right-hand column.
+        assertTrue("${layout.banners}", layout.banners.all { it.right <= right.left })
+        // The clues end at the dotted line, above the next puzzle.
+        assertTrue("$right $nextGrid", layout.columns.all { it.bottom < nextGrid })
     }
 }
