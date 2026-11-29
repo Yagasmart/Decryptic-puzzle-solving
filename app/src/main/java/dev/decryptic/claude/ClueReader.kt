@@ -21,12 +21,14 @@ import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.TextBlockParam
 import dev.decryptic.model.Clue
 import dev.decryptic.model.Direction
+import dev.decryptic.imaging.IntRect
 import dev.decryptic.model.Grid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Base64
+import kotlin.math.roundToInt
 
 /** The outcome of reading clues from a picture. */
 sealed interface ClueReadResult {
@@ -86,7 +88,7 @@ class ClueReader(private val apiKey: String, private val model: String = MODEL) 
                 listOf(
                     text("The whole page:"),
                     image(pageJpeg),
-                    text("The grid of the puzzle whose clues you should transcribe:"),
+                    text("The grid of the puzzle whose clues you should transcribe, with the strip of page just above it, where its title is printed:"),
                     image(gridJpeg),
                     text(entryList(grid)),
                 ),
@@ -150,7 +152,7 @@ class ClueReader(private val apiKey: String, private val model: String = MODEL) 
     }
 
     companion object {
-        const val MODEL = "claude-opus-5-5"
+        const val MODEL = "claude-sonnet-5-5"
 
         val SYSTEM_PROMPT = """
             You read crossword clues from photos and screenshots of newspaper puzzles. You get the whole page and, separately, a crop of the grid of the one puzzle the user is solving.
@@ -159,8 +161,20 @@ class ClueReader(private val apiKey: String, private val model: String = MODEL) 
 
             Hebrew puzzles list the across clues under "מאוזן" and the down clues under "מאונך". The page may also show other puzzles with their own clue lists, captions and adverts: leave those out.
 
-            Put the length marks, such as (5) or (4,3), together with any short marker printed next to them such as (ש) or (מ), in "enumeration" rather than in "text". A clue that only points to another clue, such as "ראו 6 מאונך", is transcribed as printed. If part of a clue is cut off or unreadable, transcribe what is visible and say so in "notes". In "title", give the puzzle's name or number as printed next to its grid (for example "תרתי משמע מס' 2239", without the author's name), or an empty string.
+            Put the length marks, such as (5) or (4,3), together with any short marker printed next to them such as (ש) or (מ), in "enumeration" rather than in "text". A clue that only points to another clue, such as "ראו 6 מאונך", is transcribed as printed. If part of a clue is cut off or unreadable, transcribe what is visible and say so in "notes". In "title", give the puzzle's title exactly as printed directly above its grid (for example "תרתי משמע מס' 2239"), without the author's name or a copyright sign; if nothing is printed there, give an empty string.
         """.trimIndent()
+
+        /**
+         * The part of the page sent as the puzzle's own image: the grid with a small margin, plus the strip
+         * above it where the title is printed, so Claude knows which puzzle is meant and can read its title.
+         */
+        fun gridCrop(grid: IntRect, imageWidth: Int, imageHeight: Int): IntRect {
+            val padX = (grid.width * 0.03f).roundToInt()
+            val padBottom = (grid.height * 0.03f).roundToInt()
+            val titleStrip = (grid.height * 0.18f).roundToInt()
+            return IntRect(grid.left - padX, grid.top - titleStrip, grid.right + padX, grid.bottom + padBottom)
+                .clampTo(imageWidth, imageHeight)
+        }
 
         /** The numbered entries of the grid, so Claude can match each printed clue to its slot. */
         fun entryList(grid: Grid): String = buildString {

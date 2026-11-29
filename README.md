@@ -20,9 +20,11 @@ reads the clue text, and lets you solve it on screen. It's built for Hebrew puzz
    cell is a block when its middle is mostly dark. Black cells are tinted red over the picture, with
    the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
    switch between right-to-left and left-to-right.
-4. **Read the clues.** With an Anthropic API key (Settings), Claude (`claude-opus-5-5`) transcribes the
-   clues of *that* puzzle from the whole page, matched to the grid's numbered entries. You can correct
-   or type any clue yourself. Without a key, you type the clues you need.
+4. **Read the clues.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes the
+   clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads the
+   title printed above the grid, which becomes the puzzle's name unless you type your own. You can
+   correct or type any clue yourself. Without a key, you type the clues you need, and the puzzle is named
+   after the date. Each read costs roughly 3–5 US cents.
 5. **Solve.**
    - Tapping a cell selects an entry. When the cell belongs to both an across and a down entry, you
      get the one that isn't solved yet, or the across (horizontal) one when both or neither are.

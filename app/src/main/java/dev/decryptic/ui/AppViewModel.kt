@@ -297,11 +297,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _draft.update { it?.copy(clueStatus = ClueStatus.Reading) }
         clueJob = viewModelScope.launch {
             val (page, gridJpeg) = withContext(Dispatchers.Default) {
-                val b = d.detection!!.bounds
-                val padX = (b.width * 0.03f).roundToInt()
-                val padY = (b.height * 0.03f).roundToInt()
-                Images.jpeg(d.bitmap, maxDim = 2000) to
-                    Images.jpeg(d.bitmap, IntRect(b.left - padX, b.top - padY, b.right + padX, b.bottom + padY), maxDim = 1000)
+                val crop = ClueReader.gridCrop(d.detection!!.bounds, d.bitmap.width, d.bitmap.height)
+                Images.jpeg(d.bitmap, maxDim = 2000) to Images.jpeg(d.bitmap, crop, maxDim = 1000)
             }
             val result = ClueReader(key).read(page, gridJpeg, grid)
             _draft.update { cur ->
@@ -312,6 +309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val (matched, unmatched) = result.clues.partition { (it.number to it.direction) in keys }
                         cur.copy(
                             clues = matched,
+                            // The printed title becomes the puzzle's name, unless the user already typed one.
                             title = cur.title.ifBlank { result.title },
                             clueStatus = ClueStatus.Done(result.notes, unmatched),
                         )

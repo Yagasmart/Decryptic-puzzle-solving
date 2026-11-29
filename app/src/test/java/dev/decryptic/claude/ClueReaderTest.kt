@@ -1,6 +1,7 @@
 package dev.decryptic.claude
 
 import dev.decryptic.Samples
+import dev.decryptic.imaging.IntRect
 import dev.decryptic.model.Direction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,9 +48,21 @@ class ClueReaderTest {
     }
 
     @Test
+    fun `the grid image includes the title printed above the grid`() {
+        // The sample screenshot: 923 x 2000, grid at (29,314)-(571,822), title bar at y = 255..290.
+        val crop = ClueReader.gridCrop(IntRect(29, 314, 571, 822), 923, 2000)
+        assertTrue("$crop", crop.top <= 250 && crop.top >= 200)
+        assertTrue("$crop", crop.left <= 29 && crop.right >= 571 && crop.bottom >= 822)
+        // Near the edge of the picture the crop stays inside it.
+        val edge = ClueReader.gridCrop(IntRect(0, 20, 500, 520), 600, 540)
+        assertEquals(IntRect(0, 0, 515, 535), edge)
+        assertTrue(ClueReader.SYSTEM_PROMPT.contains("directly above its grid"))
+    }
+
+    @Test
     fun `request carries model, images, schema and fallback`() {
         val params = ClueReader("test-key").buildParams(byteArrayOf(1, 2, 3), byteArrayOf(4, 5), Samples.hebrewGrid)
-        assertEquals(ClueReader.MODEL, params.model().asString())
+        assertEquals("claude-sonnet-5-5", params.model().asString())
         assertEquals(16000L, params.maxTokens())
         val content = params.messages().single().content().asContentBlockParams()
         assertEquals(2, content.count { it.isImage() })
