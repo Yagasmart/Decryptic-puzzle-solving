@@ -30,6 +30,7 @@ import dev.decryptic.model.Cell
 import dev.decryptic.model.Clue
 import dev.decryptic.model.Direction
 import dev.decryptic.model.Entry
+import dev.decryptic.model.EntryKey
 import dev.decryptic.model.Grid
 import dev.decryptic.model.Letters
 import dev.decryptic.model.Puzzle
@@ -57,18 +58,8 @@ sealed interface Screen {
     data object Receive : Screen
     data object Crop : Screen
     data object GridEdit : Screen
-    data object Clues : Screen
     data object Solve : Screen
     data object Settings : Screen
-}
-
-/** Where reading the clues with Claude stands. */
-sealed interface ClueStatus {
-    data object Idle : ClueStatus
-    /** [onDevice]: read by Tesseract on this device rather than by Claude. */
-    data class Reading(val onDevice: Boolean) : ClueStatus
-    data class Done(val notes: String, val unmatched: List<Clue>, val onDevice: Boolean = false) : ClueStatus
-    data class Failed(val reason: ClueReadResult.Reason, val detail: String, val onDevice: Boolean = false) : ClueStatus
 }
 
 /** A puzzle being imported from a picture, before it is saved. */
@@ -82,9 +73,6 @@ data class Draft(
     /** Grid lines and blocks, in bitmap pixels. */
     val detection: GridDetection? = null,
     val rightToLeft: Boolean = true,
-    val clues: List<Clue> = emptyList(),
-    val clueStatus: ClueStatus = ClueStatus.Idle,
-    val title: String = "",
     /** Where the title printed above the grid is, in bitmap pixels; null when there is none. */
     val titleRect: IntRect? = null,
 ) {
@@ -127,6 +115,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _receive = MutableStateFlow<ReceiveState?>(null)
     val receive: StateFlow<ReceiveState?> = _receive.asStateFlow()
 
+    /** The id of the puzzle whose clues are being read from its picture, if any. */
+    private val _readingClues = MutableStateFlow<String?>(null)
+    val readingClues: StateFlow<String?> = _readingClues.asStateFlow()
+
     private var server: UploadServer? = null
     private var saveJob: Job? = null
     private var clueJob: Job? = null
@@ -155,7 +147,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Receive -> stopReceiving()
             Screen.Solve -> { flushSave(); refreshPuzzles() }
             Screen.Crop -> _draft.value = null
-            Screen.Clues -> clueJob?.cancel()
             else -> Unit
         }
     }
@@ -189,6 +180,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _solve.value = SolveState(p.grid, letters).firstCellState()
         if (letters != p.letters) scheduleSave()
         navigate(Screen.Solve)
+        // Saved before its clues were read (e.g. the app was closed while reading): read them now.
+        if (p.clues.isEmpty() && _readingClues.value != p.id) rereadClues(p)
     }
 
     fun imageFile(p: Puzzle): File? = p.imageFile?.let { repo.imageFile(it) }?.takeIf { it.exists() }
@@ -219,25 +212,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     Loaded(bmp, luma, boxes.map { it.toNorm(luma.width, luma.height) }, recognizeKnownGrid(luma, boxes))
                 }.getOrNull()
             }
-            _busy.value = null
             if (loaded == null) {
+                _busy.value = null
                 _message.value = UserMessage.CannotOpenImage
                 return@launch
             }
             val known = loaded.known
             val index = known?.index ?: 0
             val crop = loaded.candidates.getOrNull(index)?.let { pad(it, 0.01f) } ?: NormRect(0.05f, 0.05f, 0.95f, 0.95f)
-            _draft.value = Draft(
+            val draft = Draft(
                 file, loaded.bitmap, loaded.luma, loaded.candidates, index, crop,
                 detection = known?.detection, titleRect = known?.titleRect,
             )
-            if (_stack.value.last() == Screen.Receive) replaceTop(Screen.Crop) else navigate(Screen.Crop)
             stopReceiving()
-            // The known grid was found: no need to frame or check it. Both steps stay one Back away.
             if (known != null) {
-                navigate(Screen.GridEdit)
-                confirmGrid()
+                // The known grid was found: no need to frame or check it. Straight to solving.
+                saveAndSolve(draft)
+                _busy.value = null
+                return@launch
             }
+            _busy.value = null
+            _draft.value = draft
+            if (_stack.value.last() == Screen.Receive) replaceTop(Screen.Crop) else navigate(Screen.Crop)
         }
     }
 
@@ -330,125 +326,181 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _message.value = UserMessage.GridEmpty
             return
         }
-        navigate(Screen.Clues)
-        if (d.clues.isEmpty()) {
-            // With an API key Claude reads the clues; without one, they're read on the device.
-            if (settings.apiKey.value.isNotBlank()) readClues() else readCluesOnDevice()
+        viewModelScope.launch {
+            _busy.value = BusyReason.OPENING
+            saveAndSolve(d)
+            _busy.value = null
         }
     }
 
-    fun readClues() {
-        val d = _draft.value ?: return
-        val grid = d.grid ?: return
-        val key = settings.apiKey.value
-        clueJob?.cancel()
-        _draft.update { it?.copy(clueStatus = ClueStatus.Reading(onDevice = false)) }
-        clueJob = viewModelScope.launch {
-            val (page, gridJpeg) = withContext(Dispatchers.Default) {
-                val crop = ClueReader.gridCrop(d.detection!!.bounds, d.bitmap.width, d.bitmap.height)
-                Images.jpeg(d.bitmap, maxDim = 2000) to Images.jpeg(d.bitmap, crop, maxDim = 1000)
-            }
-            val result = ClueReader(key, notesInHebrew = settings.language.value == AppLanguage.HEBREW).read(page, gridJpeg, grid)
-            _draft.update { cur ->
-                cur ?: return@update null
-                when (result) {
-                    is ClueReadResult.Success -> {
-                        val keys = grid.entries.map { it.number to it.direction }.toSet()
-                        val (matched, unmatched) = result.clues.partition { (it.number to it.direction) in keys }
-                        cur.copy(
-                            clues = matched,
-                            // The printed title becomes the puzzle's name, unless the user already typed one.
-                            title = cur.title.ifBlank { result.title },
-                            clueStatus = ClueStatus.Done(result.notes, unmatched),
-                        )
-                    }
-                    is ClueReadResult.Failure -> cur.copy(clueStatus = ClueStatus.Failed(result.reason, result.detail))
-                }
-            }
-        }
-    }
-
-    /** Reads the clues with Tesseract on the device: free and offline, a little less accurate than Claude. */
-    fun readCluesOnDevice() {
-        val d = _draft.value ?: return
-        val grid = d.grid ?: return
+    /**
+     * Saves the puzzle and opens it to solve right away. The clues are read from the picture meanwhile and
+     * appear as soon as they're ready; any that are unclear can be compared with the picture and fixed while
+     * solving.
+     */
+    private suspend fun saveAndSolve(d: Draft) {
         val det = d.detection ?: return
-        clueJob?.cancel()
-        _draft.update { it?.copy(clueStatus = ClueStatus.Reading(onDevice = true)) }
-        clueJob = viewModelScope.launch {
-            val bounds = det.bounds
-            val (layout, scale) = withContext(Dispatchers.Default) {
-                // The clues end where the next puzzle on the page starts, if there is one.
-                val nextGrid = d.candidates
-                    .map { it.toPixels(d.luma.width, d.luma.height) }
-                    .filter { it.top > bounds.bottom }
-                    .minOfOrNull { it.top } ?: d.luma.height
-                ClueColumns.find(d.luma, bounds, d.titleRect, nextGrid, d.rightToLeft) to ClueColumns.ocrScale(bounds, det.rows)
+        val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString().take(8)
+        val imageName = "$id.jpg"
+        val titleImageName = d.titleRect?.let { "$id-title.png" }
+        withContext(Dispatchers.IO) {
+            runCatching { repo.imageFile(imageName).writeBytes(Images.jpeg(d.bitmap, maxDim = Images.MAX_DECODE, quality = 90)) }
+            if (titleImageName != null && d.titleRect != null) {
+                runCatching { repo.imageFile(titleImageName).writeBytes(Images.png(d.bitmap, d.titleRect)) }
             }
-            val result = DeviceClueReader(getApplication()).read(d.bitmap, layout, scale, grid)
-            _draft.update { cur ->
-                cur ?: return@update null
-                when (result) {
-                    is ClueReadResult.Success -> cur.copy(clues = result.clues, clueStatus = ClueStatus.Done("", emptyList(), onDevice = true))
-                    is ClueReadResult.Failure -> cur.copy(clueStatus = ClueStatus.Failed(result.reason, result.detail, onDevice = true))
+        }
+        // The printed title is shown as a picture (blank text title); without one, the puzzle is named
+        // after the date. Claude, when it reads the clues, may supply the title as text.
+        val title = if (titleImageName != null) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))
+        val puzzle = Puzzle(
+            id = id,
+            title = title,
+            createdAt = now,
+            rows = det.rows,
+            cols = det.cols,
+            blocks = det.blocks,
+            rightToLeft = d.rightToLeft,
+            imageFile = imageName,
+            titleImageFile = titleImageName,
+        )
+        repo.save(puzzle)
+        d.sourceFile.delete()
+        _draft.value = null
+        _puzzle.value = puzzle
+        _solve.value = SolveState(puzzle.grid, puzzle.letters).firstCellState()
+        _stack.value = listOf(Screen.Home, Screen.Solve)
+        refreshPuzzles()
+        val pixels = d.candidates.map { it.toPixels(d.luma.width, d.luma.height) }
+        readClues(puzzle, ClueSource(d.bitmap, d.luma, det, d.titleRect, nextGridTop(pixels, det.bounds, d.luma.height), d.rightToLeft))
+    }
+
+    /** What reading the clues needs: the page, where its grid and printed title are, and where the next puzzle starts. */
+    private class ClueSource(
+        val bitmap: Bitmap,
+        val luma: LumaImage,
+        val detection: GridDetection,
+        val titleRect: IntRect?,
+        val bottomLimit: Int,
+        val rightToLeft: Boolean,
+    )
+
+    /** The clues end where the next puzzle on the page starts, if there is one below. */
+    private fun nextGridTop(candidates: List<IntRect>, grid: IntRect, pageHeight: Int) =
+        candidates.filter { it.top > grid.bottom }.minOfOrNull { it.top } ?: pageHeight
+
+    /**
+     * Reads the clues of [puzzle] in the background: with Claude when there's an API key (on the device if
+     * that fails), otherwise on the device, which also notes where each clue is printed.
+     */
+    private fun readClues(puzzle: Puzzle, source: ClueSource) {
+        clueJob?.cancel()
+        _readingClues.value = puzzle.id
+        clueJob = viewModelScope.launch {
+            try {
+                val grid = puzzle.grid
+                val key = settings.apiKey.value
+                var result: ClueReadResult? = null
+                if (key.isNotBlank()) {
+                    result = readWithClaude(source, grid, key)
+                    if (result is ClueReadResult.Failure) Log.w(TAG, "Claude didn't read the clues (${result.reason}); reading them on the device")
                 }
+                if (result !is ClueReadResult.Success) result = readOnDevice(source, grid)
+                applyClues(puzzle.id, result)
+            } finally {
+                if (_readingClues.value == puzzle.id) _readingClues.value = null
             }
         }
     }
 
-    fun setDraftClue(entry: Entry, text: String, enumeration: String) = _draft.update { d ->
-        d?.copy(clues = upsertClue(d.clues, entry, text, enumeration))
+    private suspend fun readWithClaude(s: ClueSource, grid: Grid, key: String): ClueReadResult {
+        val (page, gridJpeg) = withContext(Dispatchers.Default) {
+            val crop = ClueReader.gridCrop(s.detection.bounds, s.bitmap.width, s.bitmap.height)
+            Images.jpeg(s.bitmap, maxDim = 2000) to Images.jpeg(s.bitmap, crop, maxDim = 1000)
+        }
+        val result = ClueReader(key, notesInHebrew = settings.language.value == AppLanguage.HEBREW).read(page, gridJpeg, grid)
+        if (result !is ClueReadResult.Success) return result
+        if (result.notes.isNotBlank()) Log.i(TAG, "Claude's notes: ${result.notes}")
+        // Only clues of entries in this grid can be filed.
+        return result.copy(clues = result.clues.filter { grid.entry(EntryKey(it.number, it.direction)) != null })
     }
 
-    fun setDraftTitle(title: String) = _draft.update { it?.copy(title = title) }
+    private suspend fun readOnDevice(s: ClueSource, grid: Grid): ClueReadResult {
+        val bounds = s.detection.bounds
+        val (layout, scale) = withContext(Dispatchers.Default) {
+            ClueColumns.find(s.luma, bounds, s.titleRect, s.bottomLimit, s.rightToLeft) to ClueColumns.ocrScale(bounds, s.detection.rows)
+        }
+        return DeviceClueReader(getApplication()).read(s.bitmap, layout, scale, grid)
+    }
+
+    /**
+     * Files what was read under the puzzle, whether it's still open or not. Clues the user typed while the
+     * reading ran are kept. Then says if some or all of the clues couldn't be read.
+     */
+    private suspend fun applyClues(id: String, result: ClueReadResult) {
+        val read = result as? ClueReadResult.Success
+        fun merge(p: Puzzle): Puzzle {
+            if (read == null) return p
+            val typed = p.clues.map { it.number to it.direction }.toSet()
+            val clues = (p.clues + read.clues.filter { (it.number to it.direction) !in typed })
+                .sortedWith(compareBy({ it.direction }, { it.number }))
+            return p.copy(clues = clues, title = read.title.trim().ifBlank { p.title })
+        }
+        val open = _puzzle.value
+        val updated = if (open?.id == id) {
+            merge(open).also {
+                _puzzle.value = it
+                scheduleSave()
+            }
+        } else {
+            val saved = repo.load(id) ?: return
+            merge(saved).also {
+                repo.save(it)
+                refreshPuzzles()
+            }
+        }
+        val missing = updated.grid.entries.count { updated.clueFor(it) == null }
+        when {
+            read == null || read.clues.isEmpty() -> _message.value = UserMessage.CluesFailed
+            missing > 0 -> _message.value = UserMessage.CluesMissing
+        }
+    }
+
+    /**
+     * For a puzzle saved before its clues were read: finds its grid on the saved picture again and reads them.
+     */
+    private fun rereadClues(p: Puzzle) {
+        val file = imageFile(p) ?: return
+        _readingClues.value = p.id
+        viewModelScope.launch {
+            val source = withContext(Dispatchers.Default) {
+                runCatching {
+                    val bmp = Images.decode(file) ?: return@runCatching null
+                    val luma = Images.toLuma(bmp)
+                    val boxes = GridDetector.findCandidates(luma)
+                    val det = boxes.take(5).firstNotNullOfOrNull { b ->
+                        GridDetector.detect(luma, b)?.takeIf { it.rows == p.rows && it.cols == p.cols }
+                    } ?: return@runCatching null
+                    ClueSource(bmp, luma, det, TitleStrip.find(luma, det.bounds), nextGridTop(boxes, det.bounds, luma.height), p.rightToLeft)
+                }.getOrNull()
+            }
+            if (source == null) {
+                if (_readingClues.value == p.id) _readingClues.value = null
+                Log.w(TAG, "couldn't find the grid of ${p.id} on its picture to read the clues")
+            } else {
+                readClues(p, source)
+            }
+        }
+    }
 
     private fun upsertClue(clues: List<Clue>, entry: Entry, text: String, enumeration: String): List<Clue> {
-        val others = clues.filterNot { it.number == entry.number && it.direction == entry.direction }
-        val updated = if (text.isBlank() && enumeration.isBlank()) others
-        else others + Clue(entry.number, entry.direction, text.trim(), enumeration.trim())
+        val existing = clues.firstOrNull { it.number == entry.number && it.direction == entry.direction }
+        val others = clues.filterNot { it === existing }
+        // Where the clue is printed stays known after its text is corrected.
+        val areas = existing?.areas.orEmpty()
+        val updated = if (text.isBlank() && enumeration.isBlank() && areas.isEmpty()) others
+        else others + Clue(entry.number, entry.direction, text.trim(), enumeration.trim(), areas)
         return updated.sortedWith(compareBy({ it.direction }, { it.number }))
-    }
-
-    fun finishDraft() {
-        val d = _draft.value ?: return
-        val det = d.detection ?: return
-        clueJob?.cancel()
-        viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val id = UUID.randomUUID().toString().take(8)
-            val imageName = "$id.jpg"
-            val titleImageName = d.titleRect?.let { "$id-title.png" }
-            withContext(Dispatchers.IO) {
-                runCatching { repo.imageFile(imageName).writeBytes(Images.jpeg(d.bitmap, maxDim = Images.MAX_DECODE, quality = 90)) }
-                if (titleImageName != null && d.titleRect != null) {
-                    runCatching { repo.imageFile(titleImageName).writeBytes(Images.png(d.bitmap, d.titleRect)) }
-                }
-            }
-            // A typed or Claude-read title wins. Otherwise the printed title is shown as a picture (blank
-            // text title), and when there's no printed title either, the puzzle is named after the date.
-            val title = d.title.trim().ifBlank {
-                if (titleImageName != null) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))
-            }
-            val puzzle = Puzzle(
-                id = id,
-                title = title,
-                createdAt = now,
-                rows = det.rows,
-                cols = det.cols,
-                blocks = det.blocks,
-                rightToLeft = d.rightToLeft,
-                clues = d.clues,
-                imageFile = imageName,
-                titleImageFile = titleImageName,
-            )
-            repo.save(puzzle)
-            d.sourceFile.delete()
-            _draft.value = null
-            _puzzle.value = puzzle
-            _solve.value = SolveState(puzzle.grid, puzzle.letters).firstCellState()
-            _stack.value = listOf(Screen.Home, Screen.Solve)
-            refreshPuzzles()
-        }
     }
 
     // ---- Solve ----
@@ -479,13 +531,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setClue(entry: Entry, text: String, enumeration: String) {
         val p = _puzzle.value ?: return
         _puzzle.value = p.copy(clues = upsertClue(p.clues, entry, text, enumeration))
-        scheduleSave()
-    }
-
-    fun renamePuzzle(title: String) {
-        val p = _puzzle.value ?: return
-        if (title.isBlank()) return
-        _puzzle.value = p.copy(title = title.trim())
         scheduleSave()
     }
 
@@ -564,10 +609,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        private const val TAG = "Decryptic"
+
         fun clamp01(v: Float) = min(1f, max(0f, v))
     }
 }
 
-enum class BusyReason { LOADING_IMAGE, DETECTING }
+enum class BusyReason { LOADING_IMAGE, DETECTING, OPENING }
 
-enum class UserMessage { CannotOpenImage, GridUnclear, GridEmpty, ServerFailed, KeySaved, NoPicker }
+enum class UserMessage { CannotOpenImage, GridUnclear, GridEmpty, ServerFailed, KeySaved, NoPicker, CluesMissing, CluesFailed }

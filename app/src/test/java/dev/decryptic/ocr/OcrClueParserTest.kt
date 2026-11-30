@@ -1,6 +1,8 @@
 package dev.decryptic.ocr
 
 import dev.decryptic.Samples
+import dev.decryptic.imaging.IntRect
+import dev.decryptic.model.Area
 import dev.decryptic.model.Direction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,6 +92,34 @@ class OcrClueParserTest {
         assertNull(across.firstOrNull { it.number == 4 })
         assertEquals("ספר עם הרבה דפים", across.single { it.number == 7 }.text)
         assertEquals("רוח צד", across.single { it.number == 14 }.text)
+    }
+
+    @Test
+    fun `notes where each clue is printed, one box per column`() {
+        // Three columns on a 1000 × 2000 page (right x 700–1000, middle 350–650, left 0–300), lines 40 px apart.
+        fun place(lines: List<String>, left: Int) = lines.mapIndexed { i, line ->
+            OcrClueParser.OcrLine(line, IntRect(left, 100 + i * 40, left + 300, 130 + i * 40))
+        }
+        // 10 down starts at the foot of the middle column and ends at the head of the left one.
+        val middleOpen = middle.lines().dropLast(1) + "0. נתנו תמיכה"
+        val leftCont = listOf("(מ)(2,5)") + left.lines()
+        val clues = OcrClueParser.readLines(
+            listOf(place(right.lines(), 700), place(middleOpen, 350), place(leftCont, 0)),
+            Samples.hebrewGrid, 1000, 2000,
+        )
+        fun clue(n: Int, d: Direction) = clues.single { it.number == n && it.direction == d }
+
+        // 1 across: the second and third lines of the right column.
+        assertEquals(listOf(Area(0.7f, 140 / 2000f, 1f, 210 / 2000f)), clue(1, Direction.ACROSS).areas)
+        val ten = clue(10, Direction.DOWN)
+        assertEquals("נתנו תמיכה", ten.text)
+        assertEquals("(מ) (2,5)", ten.enumeration)
+        assertEquals(
+            listOf(Area(0.35f, 300 / 2000f, 0.65f, 330 / 2000f), Area(0f, 100 / 2000f, 0.3f, 130 / 2000f)),
+            ten.areas,
+        )
+        // Plain text (no positions): no areas.
+        assertEquals(emptyList<Area>(), OcrClueParser.read(listOf(right, middle, left), Samples.hebrewGrid).first().areas)
     }
 
     @Test

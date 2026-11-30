@@ -60,29 +60,8 @@
     <string name="grid_continue">נראה נכון</string>
 
     <!-- Clues -->
-    <string name="clues_title">הגדרות התשבץ</string>
-    <string name="start_solving">לפתרון</string>
-    <string name="puzzle_title">שם התשבץ</string>
-    <string name="puzzle_title_hint">ריק: הכותרת המודפסת שלמעלה</string>
     <string name="printed_title">הכותרת המודפסת</string>
-    <string name="add_clue">הוספת הגדרה (%1$d אותיות)</string>
-    <string name="reading_clues">Claude קורא את ההגדרות מהתמונה. זה יכול לקחת עד דקה…</string>
-    <string name="read_result">נקראו %1$d מתוך %2$d הגדרות.</string>
-    <string name="unmatched_clues">ההגדרות האלה לא מתאימות למשבצות בתבנית, ייתכן שצריך לתקן אותה: %1$s</string>
-    <string name="check_clues">השוו אותן לתמונה; הקישו על הגדרה כדי לתקן.</string>
-    <string name="read_again">קריאה מחדש</string>
-    <string name="try_again">ניסיון נוסף</string>
     <string name="clues_idle">אפשר לקרוא את טקסט ההגדרות מהתמונה בעזרת Claude.</string>
-    <string name="read_clues">קריאת ההגדרות עם Claude</string>
-    <string name="error_no_key">לא הוגדר מפתח API של Anthropic.</string>
-    <string name="error_bad_key">מפתח ה-API לא התקבל. בדקו אותו בהגדרות.</string>
-    <string name="error_no_access">המפתח הזה לא יכול להשתמש במודל. בדקו את חשבון Anthropic.</string>
-    <string name="error_rate_limited">יותר מדי בקשות כרגע. המתינו רגע ונסו שוב.</string>
-    <string name="error_network">אין גישה ל-API של Anthropic. בדקו את החיבור לאינטרנט.</string>
-    <string name="error_refused">Claude סירב לקרוא את התמונה הזו.</string>
-    <string name="error_truncated">התשובה נקטעה. נסו שוב.</string>
-    <string name="error_server">ה-API של Anthropic החזיר שגיאה. נסו שוב מאוחר יותר.</string>
-    <string name="error_unreadable">לא ניתן היה להבין את התשובה של Claude. נסו שוב.</string>
 
     <!-- Solve -->
     <string name="show_picture">התמונה המקורית</string>
@@ -121,12 +100,6 @@
     <string name="language">שפה</string>
     <string name="language_hebrew">עברית</string>
     <string name="language_english">English</string>
-    <string name="reading_clues_device">קורא את ההגדרות מהתמונה במכשיר…</string>
-    <string name="read_result_device">נקראו במכשיר %1$d מתוך %2$d הגדרות.</string>
-    <string name="check_clues_device">השוו אותן לתמונה: ייתכנו כמה אותיות שגויות. הקישו על הגדרה כדי לתקן.</string>
-    <string name="read_on_device">קריאה במכשיר</string>
-    <string name="clues_idle_both">אפשר לקרוא את ההגדרות מהתמונה בחינם במכשיר, או בדיוק רב יותר עם Claude.</string>
-    <string name="error_device">לא ניתן היה לקרוא את ההגדרות במכשיר. אפשר להקליד אותן.</string>
 
     <!-- How-to-solve guide -->
     <string name="guide_title">איך פותרים</string>
@@ -139,4 +112,20 @@
     <string name="guide_tv_type">הקלידו בעזרת החצים ו-OK. ⌫ מוחק אות.</string>
     <string name="guide_tv_back">כדי לחזור לתבנית, השתמשו בחצים או בכפתור החזרה בשלט.</string>
     <string name="guide_more">החצים ‹ › ליד ההגדרה עוברים בין ההגדרות, העיפרון מתקן אותה והזכוכית המגדלת מציגה את התמונה המקורית. ההתקדמות נשמרת מעצמה.</string>
+
+    <!-- Text keyboard (TV) -->
+    <string name="key_space">רווח</string>
+    <string name="key_shift">אותיות גדולות</string>
+    <string name="keyboard_to_english">מעבר לאנגלית</string>
+    <string name="keyboard_to_hebrew">מעבר לעברית</string>
+
+    <!-- The clue as printed -->
+    <string name="original_clue">בתמונה</string>
+    <string name="original_clue_description">ההגדרה כפי שהודפסה</string>
+    <string name="original_clue_approximate">ההגדרה לא אותרה בדיוק: היא בקטע הזה</string>
+    <string name="clues_being_read">קורא את ההגדרות מהתמונה…</string>
+    <string name="busy_opening">פותח את התשבץ…</string>
+    <string name="msg_clues_missing">חלק מההגדרות לא נקראו. הכפתור \"בתמונה\" מציג כל הגדרה כפי שהודפסה, ואפשר לתקן אותה (✎) תוך כדי פתרון.</string>
+    <string name="msg_clues_failed">לא הצלחנו לקרוא את ההגדרות. אפשר לראות אותן בתמונה (🔍) ולהקליד אותן (✎) תוך כדי פתרון.</string>
+    <string name="guide_original">הגדרה לא ברורה? הכפתור \"בתמונה\" בשורת ההגדרה מציג אותה כפי שהודפסה, ו-✎ מתקן את הטקסט שלה.</string>
 </resources>

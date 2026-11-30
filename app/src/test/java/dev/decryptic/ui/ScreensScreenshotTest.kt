@@ -54,29 +54,7 @@ internal fun sampleTitleImage(): ImageBitmap {
     return Bitmap.createBitmap(d.bitmap, r.left, r.top, r.width, r.height).asImageBitmap()
 }
 
-private fun withClues(d: Draft): Draft {
-    val clues = Samples.hebrewClues.filterNot { it.number == 16 && it.direction == Direction.DOWN }
-    return d.copy(
-        clues = clues,
-        title = "תרתי משמע",
-        clueStatus = ClueStatus.Done(notes = "16 מאונך חתוך בתמונה.", unmatched = listOf(Clue(22, Direction.ACROSS, "?"))),
-    )
-}
-
 private val noHome = HomeActions({}, {}, {}, {}, {}, {}, loadTitleImage = { p -> if (p.titleImageFile != null) sampleTitleImage() else null })
-
-@Composable
-private fun clues(d: Draft, hasApiKey: Boolean) = CluesScreen(
-    draft = d,
-    hasApiKey = hasApiKey,
-    onRead = {},
-    onReadDevice = {},
-    onEdit = { _, _, _ -> },
-    onTitle = {},
-    onSettings = {},
-    onFinish = {},
-    onBack = {},
-)
 
 abstract class ScreensBase(private val tv: Boolean, private val prefix: String) {
     @get:Rule
@@ -104,21 +82,6 @@ abstract class ScreensBase(private val tv: Boolean, private val prefix: String) 
     @Test fun gridEdit() {
         val d = sampleDraft()
         shot("grid") { GridEditScreen(d, {}, { _, _ -> }, {}, {}, {}) }
-    }
-
-    @Test fun clues() {
-        val d = withClues(sampleDraft())
-        shot("clues") { clues(d, hasApiKey = true) }
-    }
-
-    @Test fun cluesNoKey() {
-        val d = sampleDraft()
-        shot("clues-no-key") { clues(d, hasApiKey = false) }
-    }
-
-    @Test fun cluesReadOnDevice() {
-        val d = withClues(sampleDraft()).copy(title = "", clueStatus = ClueStatus.Done("", emptyList(), onDevice = true))
-        shot("clues-device") { clues(d, hasApiKey = false) }
     }
 
     @Test fun settings() {

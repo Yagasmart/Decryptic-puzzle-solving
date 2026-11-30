@@ -103,7 +103,7 @@ fun LetterKeyboard(
 }
 
 @Composable
-private fun KeyButton(label: String, description: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
+internal fun KeyButton(label: String, description: String, modifier: Modifier, accent: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(8.dp)
     Surface(

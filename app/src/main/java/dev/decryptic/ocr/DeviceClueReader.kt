@@ -12,9 +12,12 @@ import dev.decryptic.claude.ClueReadResult
 import dev.decryptic.imaging.ClueColumns
 import dev.decryptic.imaging.IntRect
 import dev.decryptic.model.Grid
+import dev.decryptic.ocr.OcrClueParser.OcrLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -35,9 +38,9 @@ class DeviceClueReader(private val context: Context) {
                     return@withContext ClueReadResult.Failure(ClueReadResult.Reason.DEVICE_FAILED, "OCR engine didn't start")
                 }
                 tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
-                val texts = layout.columns.map { column -> recognize(tess, bitmap, column, layout.banners, scale) }
-                texts.forEachIndexed { i, t -> Log.i(TAG, "column ${i + 1}: ${t.lines().size} lines") }
-                val clues = OcrClueParser.read(texts, grid)
+                val columns = layout.columns.map { column -> recognize(tess, bitmap, column, layout.banners, scale) }
+                columns.forEachIndexed { i, lines -> Log.i(TAG, "column ${i + 1}: ${lines.size} lines, ${lines.count { it.box != null }} placed") }
+                val clues = OcrClueParser.readLines(columns, grid, bitmap.width, bitmap.height)
                 Log.i(TAG, "read ${clues.size} clues on the device in ${SystemClock.elapsedRealtime() - started} ms")
                 ClueReadResult.Success(clues, title = "", notes = "")
             } catch (e: Exception) {
@@ -48,8 +51,11 @@ class DeviceClueReader(private val context: Context) {
             }
         }
 
-    /** OCR of one column: banners painted out, enlarged so the print is a size Tesseract reads well. */
-    private fun recognize(tess: TessBaseAPI, page: Bitmap, r: IntRect, banners: List<IntRect>, scale: Float): String {
+    /**
+     * OCR of one column: banners painted out, enlarged so the print is a size Tesseract reads well. Each
+     * line comes with where it is on the page, so the clue can be shown as printed.
+     */
+    private fun recognize(tess: TessBaseAPI, page: Bitmap, r: IntRect, banners: List<IntRect>, scale: Float): List<OcrLine> {
         val crop = Bitmap.createBitmap(page, r.left, r.top, max(1, r.width), max(1, r.height)).copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(crop)
         val white = Paint().apply { color = Color.WHITE }
@@ -63,11 +69,32 @@ class DeviceClueReader(private val context: Context) {
         }
         val big = Bitmap.createScaledBitmap(crop, (crop.width * scale).roundToInt(), (crop.height * scale).roundToInt(), true)
         tess.setImage(big)
-        val text = tess.utF8Text.orEmpty()
+        val text = tess.utF8Text.orEmpty() // runs the recognition
+        val sx = big.width / crop.width.toFloat()
+        val sy = big.height / crop.height.toFloat()
+        val lines = mutableListOf<OcrLine>()
+        tess.resultIterator?.let { it ->
+            try {
+                it.begin()
+                do {
+                    val line = it.getUTF8Text(LINE)?.trim().orEmpty()
+                    if (line.isEmpty()) continue
+                    val b = it.getBoundingRect(LINE)
+                    val box = IntRect(
+                        r.left + floor(b.left / sx).toInt(), r.top + floor(b.top / sy).toInt(),
+                        r.left + ceil(b.right / sx).toInt(), r.top + ceil(b.bottom / sy).toInt(),
+                    )
+                    lines += OcrLine(line, box)
+                } while (it.next(LINE))
+            } finally {
+                it.delete()
+            }
+        }
         tess.clear()
         if (big !== crop) big.recycle()
         crop.recycle()
-        return text
+        // Should the line iterator give nothing, keep the text (without positions).
+        return lines.ifEmpty { text.lines().map { OcrLine(it) } }
     }
 
     /** Tesseract reads its model from a file, so copy it out of the APK once. */
@@ -86,6 +113,7 @@ class DeviceClueReader(private val context: Context) {
     private companion object {
         const val TAG = "Decryptic"
         const val LANGUAGE = "heb"
+        const val LINE = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
         /** Bump when the bundled model changes, so the new one is copied out. */
         const val MODEL_VERSION = "best-1"
     }

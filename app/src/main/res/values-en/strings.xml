@@ -60,29 +60,8 @@
     <string name="grid_continue">Looks right</string>
 
     <!-- Clues -->
-    <string name="clues_title">Clues</string>
-    <string name="start_solving">Start solving</string>
-    <string name="puzzle_title">Puzzle name</string>
-    <string name="puzzle_title_hint">Empty: use the printed title above</string>
     <string name="printed_title">Printed title</string>
-    <string name="add_clue">Add the clue (%1$d letters)</string>
-    <string name="reading_clues">Claude is reading the clues from the picture. This can take up to a minute…</string>
-    <string name="read_result">Read %1$d of %2$d clues.</string>
-    <string name="unmatched_clues">These printed clues don\'t match a slot in the grid, so the grid may need fixing: %1$s</string>
-    <string name="check_clues">Check them against the picture; tap a clue to correct it.</string>
-    <string name="read_again">Read again</string>
-    <string name="try_again">Try again</string>
     <string name="clues_idle">The clue text can be read from the picture with Claude.</string>
-    <string name="read_clues">Read clues with Claude</string>
-    <string name="error_no_key">No Anthropic API key is set.</string>
-    <string name="error_bad_key">The Anthropic API key was not accepted. Check it in Settings.</string>
-    <string name="error_no_access">This API key can\'t use the model. Check your Anthropic account.</string>
-    <string name="error_rate_limited">Too many requests right now. Wait a moment and try again.</string>
-    <string name="error_network">Couldn\'t reach the Anthropic API. Check the internet connection.</string>
-    <string name="error_refused">Claude declined to read this picture.</string>
-    <string name="error_truncated">The answer was cut off. Try again.</string>
-    <string name="error_server">The Anthropic API returned an error. Try again later.</string>
-    <string name="error_unreadable">Claude\'s answer couldn\'t be understood. Try again.</string>
 
     <!-- Solve -->
     <string name="show_picture">Original picture</string>
@@ -121,12 +100,6 @@
     <string name="language">Language</string>
     <string name="language_hebrew">עברית</string>
     <string name="language_english">English</string>
-    <string name="reading_clues_device">Reading the clues from the picture on this device…</string>
-    <string name="read_result_device">Read %1$d of %2$d clues on this device.</string>
-    <string name="check_clues_device">Check them against the picture: a few letters may be wrong. Tap a clue to fix it.</string>
-    <string name="read_on_device">Read on this device</string>
-    <string name="clues_idle_both">The clues can be read from the picture for free on this device, or more accurately with Claude.</string>
-    <string name="error_device">Couldn\'t read the clues on this device. You can type them in.</string>
 
     <!-- How-to-solve guide -->
     <string name="guide_title">How to solve</string>
@@ -139,4 +112,20 @@
     <string name="guide_tv_type">Type with the arrows and OK. ⌫ deletes a letter.</string>
     <string name="guide_tv_back">To get back to the grid, use the arrows or the remote\'s Back button.</string>
     <string name="guide_more">‹ › next to the clue go to the previous or next clue, the pencil corrects it, and the magnifier shows the original picture. Your progress is saved automatically.</string>
+
+    <!-- Text keyboard (TV) -->
+    <string name="key_space">Space</string>
+    <string name="key_shift">Shift</string>
+    <string name="keyboard_to_english">Switch to English</string>
+    <string name="keyboard_to_hebrew">Switch to Hebrew</string>
+
+    <!-- The clue as printed -->
+    <string name="original_clue">Original</string>
+    <string name="original_clue_description">The clue as printed</string>
+    <string name="original_clue_approximate">Not located exactly: it\'s in this part of the page</string>
+    <string name="clues_being_read">Reading the clues from the picture…</string>
+    <string name="busy_opening">Opening the puzzle…</string>
+    <string name="msg_clues_missing">Some clues weren\'t read. \"Original\" shows any clue as printed, and you can fix it (✎) as you solve.</string>
+    <string name="msg_clues_failed">The clues couldn\'t be read. You can see them in the picture (🔍) and type them in (✎) as you solve.</string>
+    <string name="guide_original">Clue unclear? \"Original\" on the clue bar shows it as printed, and ✎ fixes its text.</string>
 </resources>

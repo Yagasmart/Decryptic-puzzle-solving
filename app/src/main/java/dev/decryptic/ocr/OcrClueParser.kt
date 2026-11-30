@@ -1,5 +1,7 @@
 package dev.decryptic.ocr
 
+import dev.decryptic.imaging.IntRect
+import dev.decryptic.model.Area
 import dev.decryptic.model.Clue
 import dev.decryptic.model.Direction
 import dev.decryptic.model.Entry
@@ -14,7 +16,11 @@ import dev.decryptic.model.Grid
  * such as "(4,3)", and any digit that survived as checks.
  */
 object OcrClueParser {
-    data class RawClue(val direction: Direction?, val numberHint: Int?, val text: String)
+    /** One line of OCR text and where it was found in the picture, in pixels (null when unknown). */
+    data class OcrLine(val text: String, val box: IntRect? = null)
+
+    /** [boxes]: where the clue is printed, one box per column it runs over. */
+    data class RawClue(val direction: Direction?, val numberHint: Int?, val text: String, val boxes: List<IntRect> = emptyList())
 
     private val NUMBERED = Regex("""^\s*(\d{1,2})\s*[.,]\s*""")
     private val BARE_NUMBER = Regex("""^\s*(\d{1,2})\s+(?=\D)""")
@@ -22,13 +28,18 @@ object OcrClueParser {
     private val MARK = Regex("""\(\s*(?:\d[\d\s,\-–]*|[^\d()\s]{1,3})\s*\)""")
 
     /** Splits each column's text (in reading order) into clues. */
-    fun parse(columns: List<String>): List<RawClue> {
+    fun parse(columns: List<String>): List<RawClue> = parseLines(columns.map(::toLines))
+
+    private fun toLines(text: String) = text.lines().map { OcrLine(it) }
+
+    /** Splits each column's lines (in reading order) into clues, noting where each clue's lines are. */
+    fun parseLines(columns: List<List<OcrLine>>): List<RawClue> {
         val out = mutableListOf<Builder>()
         var direction: Direction? = null
         var current: Builder? = null
-        for (column in columns) {
-            for (raw in column.lines()) {
-                val line = raw.trim()
+        for ((columnIndex, column) in columns.withIndex()) {
+            for (ocrLine in column) {
+                val line = ocrLine.text.trim()
                 if (line.isEmpty()) continue
                 val heading = heading(line)
                 if (heading != null) {
@@ -43,20 +54,36 @@ object OcrClueParser {
                 if (numbered != null || (bare != null && (current == null || current.done))) {
                     val m = numbered ?: bare!!
                     current = Builder(direction, m.groupValues[1].toIntOrNull(), StringBuilder(line.substring(m.range.last + 1)))
+                    current.addBox(ocrLine.box, columnIndex)
                     out += current
                 } else if (current != null && !current.done) {
                     // A clue never continues after its length mark, so anything after it is not clue text.
                     val joinTight = current.text.endsWith("-") || current.text.endsWith("־")
                     current.text.append(if (joinTight) "" else " ").append(line)
+                    current.addBox(ocrLine.box, columnIndex)
                 }
                 if (current != null && LENGTH.containsMatchIn(current.text)) current.done = true
             }
         }
-        return out.map { RawClue(it.direction, it.number, it.text.toString().trim()) }
+        return out.map { RawClue(it.direction, it.number, it.text.toString().trim(), it.boxes) }
     }
 
     private class Builder(val direction: Direction?, val number: Int?, val text: StringBuilder) {
         var done = false
+        val boxes = mutableListOf<IntRect>()
+        private var boxColumn = -1
+
+        /** Lines in the same column make one box; a clue that carries on in the next column gets a second. */
+        fun addBox(box: IntRect?, column: Int) {
+            if (box == null) return
+            if (column == boxColumn && boxes.isNotEmpty()) {
+                val b = boxes.last()
+                boxes[boxes.lastIndex] = IntRect(minOf(b.left, box.left), minOf(b.top, box.top), maxOf(b.right, box.right), maxOf(b.bottom, box.bottom))
+            } else {
+                boxes += box
+            }
+            boxColumn = column
+        }
     }
 
     private fun heading(line: String): Direction? {
@@ -87,8 +114,14 @@ object OcrClueParser {
     }
 
     /** Parses the columns and files the clues under the grid's entries. */
-    fun read(columns: List<String>, grid: Grid): List<Clue> {
-        val raw = parse(columns)
+    fun read(columns: List<String>, grid: Grid): List<Clue> = readLines(columns.map(::toLines), grid, 1, 1)
+
+    /**
+     * Parses the columns' lines and files the clues under the grid's entries, with where each is printed
+     * as fractions of the [pageWidth] × [pageHeight] picture.
+     */
+    fun readLines(columns: List<List<OcrLine>>, grid: Grid, pageWidth: Int, pageHeight: Int): List<Clue> {
+        val raw = parseLines(columns)
         // Both headings must have been read; if one was misread, file all the clues in grid order instead
         // (all across clues come first, then the down ones), which the alignment handles just as well.
         val haveDirections = raw.any { it.direction == Direction.ACROSS } && raw.any { it.direction == Direction.DOWN }
@@ -98,9 +131,12 @@ object OcrClueParser {
         } else {
             align(raw, grid.across + grid.down)
         }
+        val w = pageWidth.toFloat()
+        val h = pageHeight.toFloat()
         return pairs.map { (r, e) ->
             val (body, marks) = split(r.text)
-            Clue(e.number, e.direction, body, marks)
+            val areas = r.boxes.map { b -> Area(b.left / w, b.top / h, b.right / w, b.bottom / h).clamped() }
+            Clue(e.number, e.direction, body, marks, areas)
         }.sortedWith(compareBy({ it.direction }, { it.number }))
     }
 

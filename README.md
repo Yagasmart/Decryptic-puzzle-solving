@@ -19,13 +19,17 @@ The app is in Hebrew by default, whatever the device language; English can be ch
    *Another grid*, or drag the frame (on a TV: select the picture, press OK to pick an edge, and move
    it with the arrows).
 3. **Check the grid.** "תרתי משמע" uses the same 11×11 grid every week, so a detected grid that matches
-   it (a few misread cells at most) is used exactly, and the app goes straight from the picture to the
-   clues; the framing and grid-check screens stay one Back away. Other grids: rows and columns are
+   it (a few misread cells at most) is used exactly, and the app goes straight from the picture to
+   solving, without the framing and grid-check screens. Other grids: rows and columns are
    counted from the regular spacing of the grid lines, and a cell is a block when its middle is mostly
    dark. Black cells are tinted red over the picture, with
    the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
    switch between right-to-left and left-to-right.
-4. **Read the clues.** Two ways; you can correct or type any clue yourself either way.
+4. **Read the clues.** The puzzle opens for solving right away, and the clues are read in the background
+   ("Reading the clues from the picture…" shows until they arrive, usually a few seconds). There's no
+   separate step to check them: an unclear clue can be compared with the picture and fixed while solving
+   (see *Solve*). If the app is closed before the clues are read, they're read when the puzzle is next
+   opened. Two ways to read them:
    - **On the device (default, free, offline).** The clues follow the page's fixed layout: the across
      clues are in the column right of the grid, and the down clues continue below them and then in the
      two columns under the grid, down to the dotted separator line. Each column is read with
@@ -34,14 +38,16 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      as "(4,3)" as a check. OCR often drops the first digit of "11." or "20.", so the printed numbers
      aren't trusted. On two full-size screenshots (#2238, #2239) this filed all 24 clues correctly
      with every length right, and got 21 and 22 exactly right; the misses were single look-alike
-     letters (ד/ר, ב/נ) and a "1,500?". About 3.5 s on the emulator; expect longer on a TV box.
+     letters (ד/ר, ב/נ) and a "1,500?". About 3.5 s on the emulator; expect longer on a TV box. Each
+     line's position on the page is kept, so every clue can be shown as printed.
    - **With Claude.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes
      the clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads
      the title printed above the grid, which becomes the puzzle's name. Each read costs roughly
-     3–5 US cents.
+     3–5 US cents. If it fails (no network, say), the clues are read on the device instead. Claude
+     doesn't say where each clue is printed, so for these puzzles *Original* opens the whole page.
 
-   Without a text title, the puzzle is named with a picture of the title printed above the grid (or the
-   date, if there is none).
+   Without a text title, the puzzle is named with a picture of the title printed above the grid, or by
+   date when there's no printed title.
 5. **Solve.**
    - Tapping a cell selects an entry. When the cell belongs to both an across and a down entry, you
      get the one that isn't solved yet, or the across (horizontal) one when both or neither are.
@@ -52,6 +58,17 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      the arrows, or Back, return to the grid, and returning to the keyboard lands on the last key used.
    - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
      along.
+   - **Unclear clue?** *בתמונה* (Original) on the clue bar swaps the text that was read for the clue as
+     printed, cut from the picture, and stays on while you move between clues. A clue that wasn't read
+     at all is shown approximately: the stretch of print between the clues around it. ✎ fixes a clue's
+     text, with the printed clue shown above the fields to copy from, and 🔍 shows the whole page.
+     After reading, the app says if some clues were missed, and the how-to guide (shown once) mentions
+     this too.
+   - Typing a clue fix starts in Hebrew. On a phone, the system keyboard is asked to open in Hebrew and
+     can switch to English as usual. TV keyboards often have no Hebrew, so on a TV the fix opens a
+     built-in keyboard with Hebrew letters (finals included), digits and the punctuation clues use;
+     *EN* switches it to English (⇧ for a capital) and *עב* back. Choose a field with OK, type, then
+     *שמירה*.
    - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
      the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
      form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step
@@ -105,10 +122,16 @@ supports it.
 - `GridDetectorTest`: grid finding and reading on synthetic newspaper pages (several sizes, loose crops,
   low resolution).
 - `TitleStripTest`, `ClueColumnsTest`: finding the printed title and the clue columns around the grid.
-- `OcrClueParserTest`: turning OCR text (with typical OCR flaws) into clues filed under the right entries.
+- `OcrClueParserTest`: turning OCR text (with typical OCR flaws) into clues filed under the right entries,
+  and noting where each is printed (one box per column).
+- `ClueSpotTest`: where a clue is shown as printed, including clues that weren't read.
+- `OriginalClueTest`: *Original* on the clue bar shows the printed clue, and the TV fix dialog shows it too.
+  (The phone fix dialog isn't covered: under Robolectric any dialog with a text field never goes idle.)
 - `ClueReaderTest`: the Claude request and the parsing of its answer (no network).
 - `UploadServerTest`: the "send from phone" server on a real socket.
 - `TvNavigationTest`: OK on a cell moves focus to the keyboard; typing; Back returns to the grid.
+- `TextEntryTest`: the TV text keyboard types Hebrew by default, switches to English, and saves each
+  field.
 - `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest` and their Hebrew
   (right-to-left) counterparts: Robolectric tests that tap the rendered grid and write screenshots of
   every screen, at phone and TV sizes, to `app/build/screenshots/`.

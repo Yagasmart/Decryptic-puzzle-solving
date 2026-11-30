@@ -25,9 +25,9 @@ import dev.decryptic.ui.theme.LocalIsTv
 fun SolveGuide(onDismiss: () -> Unit) {
     val tv = LocalIsTv.current
     val steps = if (tv) {
-        listOf(R.string.guide_tv_select, R.string.guide_tv_switch, R.string.guide_tv_type, R.string.guide_tv_back, R.string.guide_more)
+        listOf(R.string.guide_tv_select, R.string.guide_tv_switch, R.string.guide_tv_type, R.string.guide_tv_back, R.string.guide_original, R.string.guide_more)
     } else {
-        listOf(R.string.guide_select, R.string.guide_switch, R.string.guide_type, R.string.guide_more)
+        listOf(R.string.guide_select, R.string.guide_switch, R.string.guide_type, R.string.guide_original, R.string.guide_more)
     }
     AlertDialog(
         onDismissRequest = onDismiss,

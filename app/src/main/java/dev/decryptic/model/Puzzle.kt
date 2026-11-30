@@ -20,7 +20,35 @@ data class Clue(
     val text: String,
     /** Length marks as printed, e.g. "(5)" or "(4,3) (מ)". */
     val enumeration: String = "",
+    /**
+     * Where the clue is printed in the puzzle's picture: one box per column it runs over (usually one).
+     * Known when the clue was read on the device; empty otherwise.
+     */
+    val areas: List<Area> = emptyList(),
 )
+
+/** A couple of printed lines, as a fraction of the page height. */
+private const val NEARBY = 0.04f
+
+/** A box in a picture, as fractions (0..1) of the picture's width and height. */
+@Serializable
+data class Area(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+
+    fun union(o: Area) = Area(minOf(left, o.left), minOf(top, o.top), maxOf(right, o.right), maxOf(bottom, o.bottom))
+
+    /** In the same column of print: they overlap across at least half the narrower one's width. */
+    fun sameColumn(o: Area): Boolean = minOf(right, o.right) - maxOf(left, o.left) >= 0.5f * minOf(width, o.width)
+
+    fun clamped() = Area(left.coerceIn(0f, 1f), top.coerceIn(0f, 1f), right.coerceIn(0f, 1f), bottom.coerceIn(0f, 1f))
+}
+
+/**
+ * Where a clue is printed. [approximate] when the clue itself wasn't located (it wasn't read) and [areas]
+ * is the stretch of print between the located clues around it.
+ */
+data class ClueSpot(val areas: List<Area>, val approximate: Boolean)
 
 /** One answer slot in the grid. [cells] are in reading order (first letter first). */
 data class Entry(val number: Int, val direction: Direction, val cells: List<Cell>) {
@@ -146,6 +174,30 @@ data class Puzzle(
 
     fun clueFor(entry: Entry): Clue? =
         clues.firstOrNull { it.number == entry.number && it.direction == entry.direction }
+
+    /**
+     * Where the clue of [entry] is printed in the picture. A clue that wasn't located lies between the
+     * located clues before and after it in print order (across clues, then down), so that stretch is
+     * given instead. Null when no clue was located (e.g. clues read by Claude, or typed).
+     */
+    fun clueSpot(entry: Entry): ClueSpot? {
+        clueFor(entry)?.areas?.takeIf { it.isNotEmpty() }?.let { return ClueSpot(it, approximate = false) }
+        val order = grid.across + grid.down
+        val i = order.indexOfFirst { it.key == entry.key }
+        if (i < 0) return null
+        val before = order.subList(0, i).asReversed().firstNotNullOfOrNull { clueFor(it)?.areas?.lastOrNull() }
+        val after = order.subList(i + 1, order.size).firstNotNullOfOrNull { clueFor(it)?.areas?.firstOrNull() }
+        val areas = if (before != null && after != null && before.sameColumn(after) && after.top >= before.top) {
+            listOf(before.union(after))
+        } else {
+            // Different columns (or one neighbour only): it's just below the clue before, or just above the one after.
+            listOfNotNull(
+                before?.let { it.copy(bottom = it.bottom + NEARBY) },
+                after?.let { it.copy(top = it.top - NEARBY) },
+            )
+        }
+        return areas.takeIf { it.isNotEmpty() }?.let { a -> ClueSpot(a.map(Area::clamped), approximate = true) }
+    }
 
     /** Fraction of white cells that have a letter, 0..1. */
     fun progress(): Float {

@@ -70,7 +70,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +112,8 @@ fun SolveScreen(
     /** Open the how-to guide right away (the first time a puzzle is opened). */
     showGuide: Boolean = false,
     onGuideDismissed: () -> Unit = {},
+    /** The clues are still being read from the picture. */
+    readingClues: Boolean = false,
 ) {
     var guideOpen by remember { mutableStateOf(showGuide) }
     val tv = LocalIsTv.current
@@ -117,6 +121,29 @@ fun SolveScreen(
     var editing by remember { mutableStateOf<Entry?>(null) }
     var showPicture by remember { mutableStateOf(false) }
     val entry = state.selectedEntry
+
+    // The clue as printed: shown in the clue bar instead of the text read from it, and beside the text
+    // while fixing it. Needs the page picture and to know where the clues are printed.
+    var showOriginal by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf<Bitmap?>(null) }
+    val located = puzzle.clues.any { it.areas.isNotEmpty() }
+    LaunchedEffect(showOriginal, editing, located) {
+        if (page == null && located && (showOriginal || editing != null)) page = actions.loadPicture()
+    }
+    @Composable
+    fun printed(e: Entry?): ImageBitmap? {
+        val spot = e?.let { puzzle.clueSpot(it) }
+        val p = page
+        return remember(p, spot) { if (p == null || spot == null) null else cropClue(p, spot, puzzle.rightToLeft)?.asImageBitmap() }
+    }
+    val original = if (showOriginal) printed(entry) else null
+    val approximate = entry?.let { puzzle.clueSpot(it)?.approximate } ?: false
+    // Until the clues are located (or for clues read by Claude), the whole page is shown instead.
+    val onOriginal: (() -> Unit)? = when {
+        puzzle.imageFile == null -> null
+        located -> { { showOriginal = !showOriginal } }
+        else -> { { showPicture = true } }
+    }
 
     // TV: OK on a cell selects its entry, then focus moves to the keyboard to type. The move waits out the
     // double-press window so that OK twice still switches across/down. Arrows (or Back) return to the grid.
@@ -167,7 +194,16 @@ fun SolveScreen(
             }
         }
         val clueBar: @Composable () -> Unit = {
-            ClueBar(puzzle, entry, state, onPrev = { actions.onNextEntry(false) }, onNext = { actions.onNextEntry(true) })
+            ClueBar(
+                puzzle, entry,
+                onPrev = { actions.onNextEntry(false) },
+                onNext = { actions.onNextEntry(true) },
+                reading = readingClues,
+                showingOriginal = showOriginal && located,
+                original = original,
+                approximate = approximate,
+                onOriginal = onOriginal,
+            )
         }
         val grid: @Composable (Modifier) -> Unit = { m ->
             CrosswordGrid(
@@ -214,6 +250,7 @@ fun SolveScreen(
             title = entryLabel(e),
             initialText = clue?.text.orEmpty(),
             initialEnumeration = clue?.enumeration?.ifBlank { null } ?: "(${e.length})",
+            picture = printed(e),
             onSave = { t, en -> actions.onEditClue(e, t, en); editing = null },
             onDismiss = { editing = null },
         )
@@ -260,9 +297,23 @@ private fun handleGridKey(e: KeyEvent, state: SolveState, actions: SolveActions)
 fun entryLabel(entry: Entry): String =
     "${entry.number} " + stringResource(if (entry.direction == Direction.ACROSS) R.string.across else R.string.down)
 
-/** The clue of the selected entry, always in view. */
+/**
+ * The clue of the selected entry, always in view: as read, or (with [onOriginal]'s toggle) as printed in
+ * the picture, for clues that were read wrongly or not at all.
+ */
 @Composable
-private fun ClueBar(puzzle: Puzzle, entry: Entry?, state: SolveState, onPrev: () -> Unit, onNext: () -> Unit) {
+private fun ClueBar(
+    puzzle: Puzzle,
+    entry: Entry?,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    reading: Boolean,
+    showingOriginal: Boolean,
+    original: ImageBitmap?,
+    approximate: Boolean,
+    onOriginal: (() -> Unit)?,
+) {
+    val tv = LocalIsTv.current
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -276,22 +327,36 @@ private fun ClueBar(puzzle: Puzzle, entry: Entry?, state: SolveState, onPrev: ()
                     Text(stringResource(R.string.tap_a_cell), style = MaterialTheme.typography.bodyLarge)
                 } else {
                     val clue = puzzle.clueFor(entry)
-                    Text(
-                        entryLabel(entry) + "  ·  " + stringResource(R.string.letters_count, entry.length),
-                        // The label is in the app's language: keep its own direction, aligned with the clue.
-                        style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Content),
-                        textAlign = if (puzzle.rightToLeft) TextAlign.Right else TextAlign.Left,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        text = clue?.let { c -> listOf(c.text, c.enumeration).filter { it.isNotBlank() }.joinToString(" ") }
-                            ?: stringResource(R.string.no_clue_text),
-                        style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().alpha(if (clue == null) 0.6f else 1f),
-                    )
+                    val text = clue?.let { c -> listOf(c.text, c.enumeration).filter { it.isNotBlank() }.joinToString(" ") }
+                        ?.ifBlank { null }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            entryLabel(entry) + "  ·  " + stringResource(R.string.letters_count, entry.length),
+                            // The label is in the app's language: keep its own direction, aligned with the clue.
+                            style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Content),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onOriginal != null) OriginalClueToggle(showingOriginal, onOriginal, Modifier.padding(start = 8.dp))
+                    }
+                    if (original != null) {
+                        ClueImage(original, maxHeight = if (tv) 120.dp else 110.dp, Modifier.padding(top = 4.dp))
+                        if (approximate) {
+                            Text(
+                                stringResource(R.string.original_clue_approximate),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(top = 2.dp).alpha(0.75f),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = text ?: stringResource(if (reading) R.string.clues_being_read else R.string.no_clue_text),
+                            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().alpha(if (text == null) 0.6f else 1f),
+                        )
+                    }
                 }
             } }
             RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_clue), onNext)
@@ -379,9 +444,25 @@ fun EditClueDialog(
     title: String,
     initialText: String,
     initialEnumeration: String,
+    /** The clue as printed, to copy from. */
+    picture: ImageBitmap? = null,
     onSave: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // TV keyboards often have no Hebrew and can't switch language: use the built-in text keyboard.
+    if (LocalIsTv.current) {
+        TextEntryDialog(
+            title = title,
+            fields = listOf(
+                TextFieldSpec(stringResource(R.string.clue_text), initialText, weight = 3f),
+                TextFieldSpec(stringResource(R.string.clue_enumeration), initialEnumeration, weight = 1f),
+            ),
+            onSave = { (t, e) -> onSave(t, e) },
+            onDismiss = onDismiss,
+            picture = picture,
+        )
+        return
+    }
     var text by remember { mutableStateOf(initialText) }
     var enumeration by remember { mutableStateOf(initialEnumeration) }
     AlertDialog(
@@ -389,11 +470,13 @@ fun EditClueDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                picture?.let { ClueImage(it, maxHeight = 110.dp) }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(stringResource(R.string.clue_text)) },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                    keyboardOptions = HEBREW_FIRST,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -409,6 +492,9 @@ fun EditClueDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** Asks the phone's keyboard to open in Hebrew (the user can still switch it to English). */
+internal val HEBREW_FIRST = KeyboardOptions(hintLocales = LocaleList("he"))
 
 /** The original picture, to look at the page again; pinch to zoom, or D-pad to pan and OK to zoom on TV. */
 @Composable

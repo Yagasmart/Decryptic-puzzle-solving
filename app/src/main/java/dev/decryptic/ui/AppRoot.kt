@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -47,6 +48,7 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val receive by vm.receive.collectAsStateWithLifecycle()
+    val readingClues by vm.readingClues.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -54,7 +56,9 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
 
     LaunchedEffect(message) {
         val m = message ?: return@LaunchedEffect
-        snackbar.showSnackbar(context.getString(messageText(m)))
+        // The advice after reading the clues is longer: give it time to be read.
+        val long = m == UserMessage.CluesMissing || m == UserMessage.CluesFailed
+        snackbar.showSnackbar(context.getString(messageText(m)), duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
         vm.dismissMessage()
     }
 
@@ -86,19 +90,6 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                 Screen.GridEdit -> draft?.let { d ->
                     GridEditScreen(d, vm::toggleBlock, vm::setGridSize, vm::setRightToLeft, vm::confirmGrid, onBack = { vm.back() })
                 }
-                Screen.Clues -> draft?.let { d ->
-                    CluesScreen(
-                        draft = d,
-                        hasApiKey = apiKey.isNotBlank(),
-                        onRead = vm::readClues,
-                        onReadDevice = vm::readCluesOnDevice,
-                        onEdit = vm::setDraftClue,
-                        onTitle = vm::setDraftTitle,
-                        onSettings = { vm.navigate(Screen.Settings) },
-                        onFinish = vm::finishDraft,
-                        onBack = { vm.back() },
-                    )
-                }
                 Screen.Solve -> {
                     val p = puzzle
                     val s = solve
@@ -108,6 +99,7 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                             state = s,
                             showGuide = !guideShown,
                             onGuideDismissed = vm::markGuideShown,
+                            readingClues = readingClues == p.id,
                             actions = SolveActions(
                                 onBack = { vm.back() },
                                 onTap = { vm.tapCell(it) },
@@ -143,7 +135,13 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator()
                             Text(
-                                context.getString(if (reason == BusyReason.LOADING_IMAGE) R.string.busy_loading else R.string.busy_detecting),
+                                context.getString(
+                                    when (reason) {
+                                        BusyReason.LOADING_IMAGE -> R.string.busy_loading
+                                        BusyReason.DETECTING -> R.string.busy_detecting
+                                        BusyReason.OPENING -> R.string.busy_opening
+                                    },
+                                ),
                                 modifier = Modifier.padding(top = 12.dp),
                             )
                         }
@@ -166,4 +164,6 @@ private fun messageText(m: UserMessage): Int = when (m) {
     UserMessage.ServerFailed -> R.string.msg_server_failed
     UserMessage.KeySaved -> R.string.msg_key_saved
     UserMessage.NoPicker -> R.string.msg_no_picker
+    UserMessage.CluesMissing -> R.string.msg_clues_missing
+    UserMessage.CluesFailed -> R.string.msg_clues_failed
 }
