@@ -13,7 +13,9 @@ The app is in Hebrew by default, whatever the device language; English can be ch
 1. **Load a picture.** On a phone: *Choose a picture*, *Browse files*, or share a screenshot to
    Decryptic from any app. On a TV: *Send from phone*, which shows a QR code and a local address. Open
    it on a phone on the same Wi-Fi network and upload the picture (the same page can also store the
-   API key, so you don't have to type it with the remote).
+   API key, so you don't have to type it with the remote). Once the picture is sent, the page offers
+   *Close this page*. Browsers let a page close itself only in some cases (in-app viewers, say); where
+   it can't, the page says to use the phone's Back button instead.
 2. **Find the grid.** The grid is found on the device (no network needed): large connected structures
    that are framed on all four sides are candidates, best first. If the page has several puzzles, use
    *Another grid*, or drag the frame (on a TV: select the picture, press OK to pick an edge, and move
@@ -73,6 +75,9 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
      form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step
      through the clues. Progress is saved automatically.
+   - Filling the last empty cell sets off confetti and a "כל הכבוד!" for a few seconds. The app doesn't
+     know the answers, so a full grid counts as solved. Opening a finished puzzle doesn't repeat it, and
+     with animations turned off in the system settings, only the message shows.
 
 ## Build and run
 
@@ -128,7 +133,9 @@ supports it.
 - `OriginalClueTest`: *Original* on the clue bar shows the printed clue, and the TV fix dialog shows it too.
   (The phone fix dialog isn't covered: under Robolectric any dialog with a text field never goes idle.)
 - `ClueReaderTest`: the Claude request and the parsing of its answer (no network).
-- `UploadServerTest`: the "send from phone" server on a real socket.
+- `UploadServerTest`: the "send from phone" server on a real socket, and the page's close button.
+- `CelebrationTest`: confetti when the last cell is filled, gone a few seconds later, and none when a
+  finished puzzle is opened.
 - `TvNavigationTest`: OK on a cell moves focus to the keyboard; typing; Back returns to the grid.
 - `TextEntryTest`: the TV text keyboard types Hebrew by default, switches to English, and saves each
   field.

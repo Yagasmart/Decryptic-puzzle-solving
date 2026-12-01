@@ -128,4 +128,8 @@
     <string name="msg_clues_missing">חלק מההגדרות לא נקראו. הכפתור \"בתמונה\" מציג כל הגדרה כפי שהודפסה, ואפשר לתקן אותה (✎) תוך כדי פתרון.</string>
     <string name="msg_clues_failed">לא הצלחנו לקרוא את ההגדרות. אפשר לראות אותן בתמונה (🔍) ולהקליד אותן (✎) תוך כדי פתרון.</string>
     <string name="guide_original">הגדרה לא ברורה? הכפתור \"בתמונה\" בשורת ההגדרה מציג אותה כפי שהודפסה, ו-✎ מתקן את הטקסט שלה.</string>
+
+    <!-- A filled grid -->
+    <string name="solved_title">כל הכבוד!</string>
+    <string name="solved_text">התשבץ הושלם.</string>
 </resources>

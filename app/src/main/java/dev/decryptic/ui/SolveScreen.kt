@@ -145,6 +145,15 @@ fun SolveScreen(
         else -> { { showPicture = true } }
     }
 
+    // Confetti the moment the last empty cell is filled (not when a finished puzzle is opened).
+    val complete = state.isComplete()
+    var wasComplete by remember { mutableStateOf(complete) }
+    var celebrations by remember { mutableIntStateOf(0) }
+    LaunchedEffect(complete) {
+        if (complete && !wasComplete) celebrations++
+        wasComplete = complete
+    }
+
     // TV: OK on a cell selects its entry, then focus moves to the keyboard to type. The move waits out the
     // double-press window so that OK twice still switches across/down. Arrows (or Back) return to the grid.
     val keyboardFocus = remember { KeyboardFocus() }
@@ -240,6 +249,7 @@ fun SolveScreen(
                 keyboard(Modifier.padding(horizontal = 6.dp, vertical = 8.dp))
             }
         }
+        Celebration(celebrations)
     }
 
     LaunchedEffect(Unit) { runCatching { gridFocus.requestFocus() } }

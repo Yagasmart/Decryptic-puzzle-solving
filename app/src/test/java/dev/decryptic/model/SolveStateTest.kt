@@ -122,4 +122,13 @@ class SolveStateTest {
         // 4 down starts at (0,4) which is also 4 across; the tap picked across, so only (0,4) and (0,3) were typed.
         assertEquals(Selection(entry.cells[1], Direction.DOWN), s.selection)
     }
+
+    @Test
+    fun `complete once every white cell has a letter`() {
+        val whites = (0 until grid.rows * grid.cols).filter { !grid.isBlock(it / grid.cols, it % grid.cols) }
+        val allButOne = List(grid.rows * grid.cols) { i -> if (i in whites.drop(1)) "א" else "" }
+        assertEquals(false, fresh().isComplete())
+        assertEquals(false, SolveState(grid, allButOne).isComplete())
+        assertEquals(true, SolveState(grid, allButOne.toMutableList().also { it[whites.first()] = "ב" }).isComplete())
+    }
 }

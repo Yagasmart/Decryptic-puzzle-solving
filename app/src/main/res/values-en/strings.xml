@@ -128,4 +128,8 @@
     <string name="msg_clues_missing">Some clues weren\'t read. \"Original\" shows any clue as printed, and you can fix it (✎) as you solve.</string>
     <string name="msg_clues_failed">The clues couldn\'t be read. You can see them in the picture (🔍) and type them in (✎) as you solve.</string>
     <string name="guide_original">Clue unclear? \"Original\" on the clue bar shows it as printed, and ✎ fixes its text.</string>
+
+    <!-- A filled grid -->
+    <string name="solved_title">Well done!</string>
+    <string name="solved_text">The puzzle is complete.</string>
 </resources>

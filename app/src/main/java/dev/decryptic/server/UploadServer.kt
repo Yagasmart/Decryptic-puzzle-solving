@@ -214,6 +214,9 @@ private class PageText(
     val keyExplain: String,
     val saveKey: String,
     val keySaved: String,
+    val close: String,
+    /** When the browser won't let the page close itself (it only allows that for pages a script opened). */
+    val closeBlocked: String,
 )
 
 private val HEBREW_PAGE = PageText(
@@ -230,6 +233,8 @@ private val HEBREW_PAGE = PageText(
     keyExplain = "הטלוויזיה יכולה להיעזר ב-Claude כדי לקרוא את ההגדרות. הדביקו כאן את המפתח במקום להקליד אותו בשלט.",
     saveKey = "שמירת המפתח בטלוויזיה",
     keySaved = "✓ המפתח נשמר בטלוויזיה",
+    close = "סגירת הדף",
+    closeBlocked = "הדפדפן לא מאפשר לדף לסגור את עצמו. אפשר לסגור אותו בכפתור החזרה של הטלפון.",
 )
 
 private val ENGLISH_PAGE = PageText(
@@ -246,6 +251,8 @@ private val ENGLISH_PAGE = PageText(
     keyExplain = "The TV can use Claude to read the clue text. Paste your key here instead of typing it with the remote.",
     saveKey = "Save key on TV",
     keySaved = "✓ Saved on the TV",
+    close = "Close this page",
+    closeBlocked = "This browser doesn’t let the page close itself. Use the phone’s Back button to close it.",
 )
 
 /** The page the phone sees. Plain HTML + fetch(), sending the raw file as the request body. */
@@ -268,6 +275,9 @@ fun uploadPage(hebrew: Boolean): String {
   img#preview { display: none; max-width: 100%; margin-top: 12px; border-radius: 8px; }
   button { font: inherit; font-weight: 600; width: 100%; padding: 14px; margin-top: 12px; border: 0; border-radius: 10px; background: var(--accent); color: #1f2a44; }
   button:disabled { opacity: .5; }
+  button.secondary { background: transparent; color: inherit; border: 1px solid #8888; }
+  #done { display: none; }
+  #closeHint { margin-top: 8px; opacity: .8; }
   input[type=password] { font: inherit; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #8886; direction: ltr; }
   #status, #keyStatus { margin-top: 10px; font-weight: 600; }
   summary { cursor: pointer; font-weight: 600; }
@@ -281,6 +291,10 @@ fun uploadPage(hebrew: Boolean): String {
   <img id="preview" alt="">
   <button id="send" disabled>${t.send}</button>
   <div id="status"></div>
+  <div id="done">
+    <button id="close" class="secondary">${t.close}</button>
+    <div id="closeHint"></div>
+  </div>
 </div>
 <div class="card">
   <details>
@@ -307,13 +321,24 @@ fun uploadPage(hebrew: Boolean): String {
     if (!f) return;
     send.disabled = true;
     status.textContent = '${t.sending}';
+    let sent = false;
     try {
       const r = await fetch(location.pathname.replace(/\/$/, '') + '/image', { method: 'POST', body: f, headers: { 'Content-Type': f.type || 'application/octet-stream' } });
+      sent = r.ok;
       status.textContent = r.ok ? '${t.sent}' : '${t.failed}' + r.status;
     } catch (e) {
       status.textContent = '${t.failed}' + e;
     }
-    send.disabled = false;
+    // Once sent, the TV stops listening: this page's job is done, and it can be closed.
+    send.disabled = sent;
+    if (sent) document.getElementById('done').style.display = 'block';
+  });
+  document.getElementById('close').addEventListener('click', () => {
+    window.close();
+    // Browsers let a page close itself only in some cases (e.g. in-app viewers); otherwise say how.
+    setTimeout(() => {
+      if (!window.closed) document.getElementById('closeHint').textContent = '${t.closeBlocked}';
+    }, 400);
   });
   document.getElementById('sendKey').addEventListener('click', async () => {
     const key = document.getElementById('key').value.trim();

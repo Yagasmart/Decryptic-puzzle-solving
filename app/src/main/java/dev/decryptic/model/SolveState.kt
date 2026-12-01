@@ -22,6 +22,11 @@ data class SolveState(
 
     fun isSolved(entry: Entry): Boolean = entry.cells.all { letterAt(it).isNotEmpty() }
 
+    /** Every white cell has a letter (the answers themselves aren't known, so this is "solved"). */
+    fun isComplete(): Boolean = (0 until grid.rows).all { r ->
+        (0 until grid.cols).all { c -> grid.isBlock(r, c) || letters.getOrElse(r * grid.cols + c) { "" }.isNotEmpty() }
+    }
+
     /**
      * The direction a plain tap on [cell] selects. When the cell belongs to both an across and a down
      * entry: the one that is not solved yet, and the across (horizontal) one when both or neither are.

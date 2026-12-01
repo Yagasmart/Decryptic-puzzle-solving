@@ -84,4 +84,18 @@ class UploadServerTest {
         assertTrue(imageArrived.await(3, TimeUnit.SECONDS))
         assertArrayEquals(body, images.single().readBytes())
     }
+
+    @Test
+    fun `after sending, the page offers to close itself`() {
+        for ((hebrew, close) in listOf(true to "סגירת הדף", false to "Close this page")) {
+            val page = uploadPage(hebrew)
+            assertTrue(page.contains("<button id=\"close\" class=\"secondary\">$close</button>"))
+            // Shown only once the picture is sent; the hint covers browsers that won't let a page close itself.
+            assertTrue(page.contains("if (sent) document.getElementById('done').style.display = 'block'"))
+            assertTrue(page.contains("window.close()"))
+            assertTrue(page.contains("if (!window.closed)"))
+        }
+        // Every text sits in a single-quoted script string: none may contain a plain apostrophe.
+        assertTrue(Regex("textContent = '[^']*'[^;+ ]").find(uploadPage(false)) == null)
+    }
 }
