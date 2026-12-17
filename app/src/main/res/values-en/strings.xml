@@ -107,11 +107,11 @@
     <string name="guide_select">Tap a cell to choose its clue. When a cell belongs to two clues, you get the one that isn\'t solved yet, or the across one.</string>
     <string name="guide_switch">Double-tap a cell to switch between across and down. The ⇄ key on the keyboard does the same.</string>
     <string name="guide_type">Type the answer with the keyboard at the bottom. ⌫ deletes a letter.</string>
-    <string name="guide_tv_select">Move to a cell with the arrows and press OK: its clue is chosen and focus moves to the keyboard.</string>
-    <string name="guide_tv_switch">Press OK twice to switch between across and down. The ⇄ key on the keyboard does the same.</string>
-    <string name="guide_tv_type">Type with the arrows and OK. ⌫ deletes a letter.</string>
-    <string name="guide_tv_back">To get back to the grid, use the arrows or the remote\'s Back button.</string>
-    <string name="guide_more">‹ › next to the clue go to the previous or next clue, the pencil corrects it, and the magnifier shows the original picture. Your progress is saved automatically.</string>
+    <string name="guide_tv_select">While viewing, the remote\'s arrows move the cursor around the grid, and its clue shows above.</string>
+    <string name="guide_tv_switch">The ⇄ key switches between across and down.</string>
+    <string name="guide_tv_type">OK switches to typing: the arrows move between the keys, and OK presses the highlighted one. ⌫ deletes a letter.</string>
+    <string name="guide_tv_back">The \"View\" key or the remote\'s Back button returns to viewing; while viewing, Back leaves the puzzle. Your progress is saved automatically.</string>
+    <string name="guide_more">‹ › next to the clue go to the previous or next clue. Your progress is saved automatically.</string>
 
     <!-- Text keyboard (TV) -->
     <string name="key_space">Space</string>
@@ -125,11 +125,19 @@
     <string name="original_clue_approximate">Not located exactly: it\'s in this part of the page</string>
     <string name="clues_being_read">Reading the clues from the picture…</string>
     <string name="busy_opening">Opening the puzzle…</string>
-    <string name="msg_clues_missing">Some clues weren\'t read. \"Original\" shows any clue as printed, and you can fix it (✎) as you solve.</string>
+    <string name="msg_clues_missing">Some clues weren\'t read. The \"Original\" key shows any clue as printed, and you can fix it (✎) as you solve.</string>
     <string name="msg_clues_failed">The clues couldn\'t be read. You can see them in the picture (🔍) and type them in (✎) as you solve.</string>
-    <string name="guide_original">Clue unclear? \"Original\" on the clue bar shows it as printed, and ✎ fixes its text.</string>
+    <string name="guide_original">Clue unclear? The \"Original\" key shows it as printed, 🔍 shows the whole page, and ✎ fixes its text.</string>
 
     <!-- A filled grid -->
     <string name="solved_title">Well done!</string>
     <string name="solved_text">The puzzle is complete.</string>
+
+    <!-- TV: viewing and typing -->
+    <string name="mode_type">Type</string>
+    <string name="mode_type_description">Switch to typing</string>
+    <string name="mode_view">View</string>
+    <string name="mode_view_description">Switch to viewing</string>
+    <string name="mode_viewing_hint">Viewing: the arrows move in the grid · OK to type</string>
+    <string name="mode_typing_hint">Typing: the arrows move on the keyboard · OK types · Back to view</string>
 </resources>

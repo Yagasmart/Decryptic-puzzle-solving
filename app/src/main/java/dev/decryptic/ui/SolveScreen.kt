@@ -1,6 +1,7 @@
 package dev.decryptic.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -29,9 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,14 +40,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.focus.onFocusChanged
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -117,7 +113,6 @@ fun SolveScreen(
 ) {
     var guideOpen by remember { mutableStateOf(showGuide) }
     val tv = LocalIsTv.current
-    val gridFocus = remember { FocusRequester() }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var showPicture by remember { mutableStateOf(false) }
     val entry = state.selectedEntry
@@ -138,12 +133,6 @@ fun SolveScreen(
     }
     val original = if (showOriginal) printed(entry) else null
     val approximate = entry?.let { puzzle.clueSpot(it)?.approximate } ?: false
-    // Until the clues are located (or for clues read by Claude), the whole page is shown instead.
-    val onOriginal: (() -> Unit)? = when {
-        puzzle.imageFile == null -> null
-        located -> { { showOriginal = !showOriginal } }
-        else -> { { showPicture = true } }
-    }
 
     // Confetti the moment the last empty cell is filled (not when a finished puzzle is opened).
     val complete = state.isComplete()
@@ -154,53 +143,97 @@ fun SolveScreen(
         wasComplete = complete
     }
 
-    // TV: OK on a cell selects its entry, then focus moves to the keyboard to type. The move waits out the
-    // double-press window so that OK twice still switches across/down. Arrows (or Back) return to the grid.
-    val keyboardFocus = remember { KeyboardFocus() }
-    var okPresses by remember { mutableIntStateOf(0) }
-    var keyboardHasFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(okPresses) {
-        if (okPresses > 0) {
-            delay(SolveState.DOUBLE_TAP_MILLIS + 50)
-            keyboardFocus.request()
+    // The keyboard: the letters with ⌫ and ⇄, then the tools (on a TV, the mode key first).
+    val keyRows = remember(puzzle.rightToLeft, puzzle.imageFile, tv) {
+        solveKeyRows(puzzle.rightToLeft, puzzle.imageFile != null, modeKey = tv)
+    }
+
+    // TV: the keyboard always holds the focus, and the screen follows the grid's cursor. Viewing, the
+    // arrows move the cursor around the grid and OK starts typing. Typing, the arrows move between the
+    // keys and OK presses one. The mode key, or Back, returns to viewing.
+    var typing by remember { mutableStateOf(false) }
+    var highlight by remember { mutableStateOf(KeyPos(0, 0)) }
+    // Where typing starts again: the last letter (or ⌫ or ⇄) pressed.
+    var lastKey by remember { mutableStateOf(KeyPos(0, 0)) }
+    fun setTyping(on: Boolean) {
+        typing = on
+        if (on) highlight = lastKey
+    }
+    fun press(key: SolveKey) {
+        when (key) {
+            is SolveKey.Letter -> actions.onLetter(key.letter)
+            SolveKey.Backspace -> actions.onBackspace()
+            SolveKey.Switch -> actions.onSwitch()
+            // Until the clues are located (or for clues read by Claude), the whole page is shown instead.
+            SolveKey.Printed -> if (located) showOriginal = !showOriginal else showPicture = true
+            SolveKey.Page -> showPicture = true
+            SolveKey.Fix -> if (entry != null) editing = entry
+            SolveKey.Guide -> guideOpen = true
+            SolveKey.Mode -> setTyping(!typing)
         }
     }
-    BackHandler(enabled = tv && keyboardHasFocus) { runCatching { gridFocus.requestFocus() } }
-    val onGridKey: (KeyEvent) -> Boolean = { e ->
-        val handled = handleGridKey(e, state, actions)
-        if (tv && handled && e.type == KeyEventType.KeyDown && e.key in OK_KEYS && e.nativeKeyEvent.repeatCount == 0) {
-            okPresses++
+    val keyboardFocus = remember { FocusRequester() }
+    val dialogOpen = guideOpen || showPicture || editing != null
+    LaunchedEffect(dialogOpen) {
+        if (tv && !dialogOpen) {
+            // The keyboard is laid out (composed inside BoxWithConstraints) only after this first runs.
+            withFrameNanos { }
+            runCatching { keyboardFocus.requestFocus() }
         }
-        handled
     }
+    BackHandler(enabled = tv && typing && !dialogOpen) { setTyping(false) }
+    val onTvKey: (KeyEvent) -> Boolean = { e ->
+        handleTvKey(
+            e, actions, typing,
+            moveKey = { dRow, dCol -> highlight = neighbour(keyRows, highlight, dRow, dCol) },
+            press = {
+                if (!typing) {
+                    setTyping(true)
+                } else {
+                    val key = keyRows[highlight.row][highlight.col]
+                    if (key is SolveKey.Letter || key == SolveKey.Backspace || key == SolveKey.Switch) lastKey = highlight
+                    press(key)
+                }
+            },
+        )
+    }
+    // Phone: the grid takes taps, and a hardware keyboard's keys while it has the focus.
+    val gridFocus = remember { FocusRequester() }
 
     BoxWithConstraints(modifier.fillMaxSize().padding(screenPadding())) {
         val landscape = maxWidth > maxHeight
         val keyboard: @Composable (Modifier) -> Unit = { m ->
-            LetterKeyboard(
-                hebrew = puzzle.rightToLeft,
-                onLetter = actions.onLetter,
-                onBackspace = actions.onBackspace,
-                onSwitch = actions.onSwitch,
-                modifier = m.onFocusChanged { keyboardHasFocus = it.hasFocus },
-                keyHeight = if (tv) 38.dp else 44.dp,
-                backspaceLabel = stringResource(R.string.key_backspace),
-                switchLabel = stringResource(R.string.key_switch),
-                focus = keyboardFocus,
-            )
+            Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (tv) {
+                    // What the arrows and OK do right now.
+                    Text(
+                        stringResource(if (typing) R.string.mode_typing_hint else R.string.mode_viewing_hint),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp).testTag("modeHint"),
+                    )
+                }
+                LetterKeyboard(
+                    rows = keyRows,
+                    onKey = { press(it) },
+                    modifier = if (tv) Modifier.focusRequester(keyboardFocus).onKeyEvent(onTvKey).focusable() else Modifier,
+                    keyHeight = if (tv) 36.dp else 44.dp,
+                    highlighted = when {
+                        !tv -> null
+                        typing -> keyRows[highlight.row][highlight.col]
+                        else -> SolveKey.Mode
+                    },
+                    printedOn = showOriginal && located,
+                    typing = !tv || typing,
+                )
+            }
         }
         val topBar: @Composable () -> Unit = {
             TopBar(
                 puzzle.textTitle(),
                 onBack = actions.onBack,
                 titleContent = { PuzzleTitle(puzzle, actions.loadTitleImage, MaterialTheme.typography.titleLarge, 40.dp) },
-            ) {
-                if (puzzle.imageFile != null) {
-                    RingIconButton(Icons.Filled.Search, stringResource(R.string.show_picture), { showPicture = true })
-                }
-                RingIconButton(Icons.Filled.Edit, stringResource(R.string.edit_clue), { editing = entry }, enabled = entry != null)
-                RingIconButton(Icons.Filled.Info, stringResource(R.string.guide_title), { guideOpen = true })
-            }
+            )
         }
         val clueBar: @Composable () -> Unit = {
             ClueBar(
@@ -208,10 +241,8 @@ fun SolveScreen(
                 onPrev = { actions.onNextEntry(false) },
                 onNext = { actions.onNextEntry(true) },
                 reading = readingClues,
-                showingOriginal = showOriginal && located,
                 original = original,
                 approximate = approximate,
-                onOriginal = onOriginal,
             )
         }
         val grid: @Composable (Modifier) -> Unit = { m ->
@@ -221,8 +252,8 @@ fun SolveScreen(
                 selection = state.selection,
                 onCellTap = actions.onTap,
                 modifier = m,
-                onKey = onGridKey,
-                focusRequester = gridFocus,
+                onKey = if (tv) null else { e -> handleGridKey(e, state, actions) },
+                focusRequester = if (tv) null else gridFocus,
             )
         }
 
@@ -252,7 +283,7 @@ fun SolveScreen(
         Celebration(celebrations)
     }
 
-    LaunchedEffect(Unit) { runCatching { gridFocus.requestFocus() } }
+    LaunchedEffect(Unit) { if (!tv) runCatching { gridFocus.requestFocus() } }
 
     editing?.let { e ->
         val clue = puzzle.clueFor(e)
@@ -270,13 +301,45 @@ fun SolveScreen(
         SolveGuide(onDismiss = {
             guideOpen = false
             onGuideDismissed()
-            runCatching { gridFocus.requestFocus() }
         })
     }
 }
 
-private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+/**
+ * The TV remote on the solve screen, where the keyboard keeps the focus. Viewing, the arrows move the
+ * grid's cursor; typing, they move between the keys. Either way they're always taken, so the focus never
+ * leaves the keyboard. OK presses the highlighted key (viewing: starts typing). A hardware keyboard still
+ * types, deletes and switches direction (space). Back is left to the screen: from typing it returns to
+ * viewing, from viewing it leaves the puzzle.
+ */
+private fun handleTvKey(
+    e: KeyEvent,
+    actions: SolveActions,
+    typing: Boolean,
+    moveKey: (dRow: Int, dCol: Int) -> Unit,
+    press: () -> Unit,
+): Boolean {
+    if (e.type != KeyEventType.KeyDown) return false
+    val arrow = when (e.key) {
+        Key.DirectionUp -> -1 to 0
+        Key.DirectionDown -> 1 to 0
+        Key.DirectionLeft -> 0 to -1
+        Key.DirectionRight -> 0 to 1
+        else -> null
+    }
+    if (arrow != null) {
+        if (typing) moveKey(arrow.first, arrow.second) else actions.onMove(arrow.first, arrow.second)
+        return true
+    }
+    return when (e.key) {
+        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.nativeKeyEvent.repeatCount == 0) press(); true }
+        Key.Backspace, Key.Delete -> { actions.onBackspace(); true }
+        Key.Spacebar -> { actions.onSwitch(); true }
+        else -> typeLetter(e, actions)
+    }
+}
 
+/** A phone's hardware keyboard (or D-pad) on the focused grid. */
 private fun handleGridKey(e: KeyEvent, state: SolveState, actions: SolveActions): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     return when (e.key) {
@@ -291,16 +354,15 @@ private fun handleGridKey(e: KeyEvent, state: SolveState, actions: SolveActions)
         }
         Key.Backspace, Key.Delete -> { actions.onBackspace(); true }
         Key.Spacebar -> { actions.onSwitch(); true }
-        else -> {
-            val cp = e.utf16CodePoint
-            if (cp > 0 && Character.isLetter(cp)) {
-                actions.onLetter(String(Character.toChars(cp)).uppercase())
-                true
-            } else {
-                false
-            }
-        }
+        else -> typeLetter(e, actions)
     }
+}
+
+private fun typeLetter(e: KeyEvent, actions: SolveActions): Boolean {
+    val cp = e.utf16CodePoint
+    if (cp <= 0 || !Character.isLetter(cp)) return false
+    actions.onLetter(String(Character.toChars(cp)).uppercase())
+    return true
 }
 
 @Composable
@@ -318,10 +380,8 @@ private fun ClueBar(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     reading: Boolean,
-    showingOriginal: Boolean,
     original: ImageBitmap?,
     approximate: Boolean,
-    onOriginal: (() -> Unit)?,
 ) {
     val tv = LocalIsTv.current
     Surface(
@@ -331,24 +391,21 @@ private fun ClueBar(
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("clueBar"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
-            RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_clue), onPrev)
-            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) { PuzzleDirection(puzzle.rightToLeft) {
+            if (!tv) RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_clue), onPrev)
+            Column(Modifier.weight(1f).padding(horizontal = if (tv) 12.dp else 4.dp)) { PuzzleDirection(puzzle.rightToLeft) {
                 if (entry == null) {
                     Text(stringResource(R.string.tap_a_cell), style = MaterialTheme.typography.bodyLarge)
                 } else {
                     val clue = puzzle.clueFor(entry)
                     val text = clue?.let { c -> listOf(c.text, c.enumeration).filter { it.isNotBlank() }.joinToString(" ") }
                         ?.ifBlank { null }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            entryLabel(entry) + "  ·  " + stringResource(R.string.letters_count, entry.length),
-                            // The label is in the app's language: keep its own direction, aligned with the clue.
-                            style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Content),
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (onOriginal != null) OriginalClueToggle(showingOriginal, onOriginal, Modifier.padding(start = 8.dp))
-                    }
+                    Text(
+                        entryLabel(entry) + "  ·  " + stringResource(R.string.letters_count, entry.length),
+                        // The label is in the app's language: keep its own direction, aligned with the clue.
+                        style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Content),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (original != null) {
                         ClueImage(original, maxHeight = if (tv) 120.dp else 110.dp, Modifier.padding(top = 4.dp))
                         if (approximate) {
@@ -369,7 +426,7 @@ private fun ClueBar(
                     }
                 }
             } }
-            RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_clue), onNext)
+            if (!tv) RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_clue), onNext)
         }
     }
 }

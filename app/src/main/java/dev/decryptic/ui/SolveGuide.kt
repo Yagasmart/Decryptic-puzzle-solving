@@ -19,13 +19,13 @@ import dev.decryptic.ui.theme.LocalIsTv
 
 /**
  * How to solve: shown once, the first time a puzzle is opened, and again from the "?" button. The steps
- * differ for a TV remote (OK, double OK, keyboard focus, Back) and for touch.
+ * differ for a TV remote (viewing and typing modes, OK, Back) and for touch.
  */
 @Composable
 fun SolveGuide(onDismiss: () -> Unit) {
     val tv = LocalIsTv.current
     val steps = if (tv) {
-        listOf(R.string.guide_tv_select, R.string.guide_tv_switch, R.string.guide_tv_type, R.string.guide_tv_back, R.string.guide_original, R.string.guide_more)
+        listOf(R.string.guide_tv_select, R.string.guide_tv_type, R.string.guide_tv_switch, R.string.guide_original, R.string.guide_tv_back)
     } else {
         listOf(R.string.guide_select, R.string.guide_switch, R.string.guide_type, R.string.guide_original, R.string.guide_more)
     }

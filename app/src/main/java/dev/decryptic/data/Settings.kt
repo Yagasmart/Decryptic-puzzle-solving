@@ -57,7 +57,7 @@ class Settings(context: Context) {
         private const val PREFS = "settings"
         private const val KEY_API = "anthropic_api_key"
         private const val KEY_LANGUAGE = "language"
-        private const val KEY_GUIDE_SHOWN = "solve_guide_shown_2"
+        private const val KEY_GUIDE_SHOWN = "solve_guide_shown_4"
 
         /** The language to show, read straight from storage (used before any view model exists). */
         fun language(context: Context): AppLanguage =

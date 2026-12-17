@@ -79,7 +79,7 @@ class OriginalClueTest {
         val (puzzle, page) = readFromPage()
         val s = Solving(puzzle, page)
         compose.setContent { DecrypticTheme(isTv = tv) { Surface { SolveScreen(s.puzzle, s.state, s.actions) } } }
-        compose.onNodeWithTag("originalClue").performClick()
+        compose.onNodeWithTag("key-printed").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("clueImage").assertIsDisplayed()
         compose.onRoot().captureRoboImage("$shots/$name.png")

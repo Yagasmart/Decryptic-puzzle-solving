@@ -55,26 +55,33 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      get the one that isn't solved yet, or the across (horizontal) one when both or neither are.
      Tapping another cell of the entry that's already selected only moves the cursor.
    - Double-tap a cell to switch between its across and down entries.
-   - **On a TV remote:** OK on a cell selects its entry and then moves focus to the keyboard (after a
-     third of a second, so that OK pressed twice still switches across/down). Type with OK on the keys;
-     the arrows, or Back, return to the grid, and returning to the keyboard lands on the last key used.
+   - **On a TV remote:** the keyboard always keeps the focus, and everything else on screen follows the
+     grid's cursor. There are two modes, named in a line above the keyboard:
+     - **Viewing** (to start with): the arrows move the cursor around the grid (the selected entry,
+       clue bar and clue list follow it), and OK switches to typing. The letters are dimmed.
+     - **Typing:** the arrows move between the keys (up and down to the key above or below on screen),
+       and OK presses the highlighted key. Typing starts again on the last letter used.
+     The first key of the bottom row (*הקלדה* / *תצוגה*) switches modes, and Back returns from typing to
+     viewing; while viewing, Back leaves the puzzle. ⇄ switches across/down.
    - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
      along.
-   - **Unclear clue?** *בתמונה* (Original) on the clue bar swaps the text that was read for the clue as
-     printed, cut from the picture, and stays on while you move between clues. A clue that wasn't read
-     at all is shown approximately: the stretch of print between the clues around it. ✎ fixes a clue's
-     text, with the printed clue shown above the fields to copy from, and 🔍 shows the whole page.
+   - **The keyboard's bottom row:** on a TV the mode key, then *בתמונה* (Original), 🔍, ✎ and ⓘ
+     (*בתמונה* and 🔍 only when the puzzle's picture was kept).
+   - **Unclear clue?** *בתמונה* swaps the clue bar's text, as read, for the clue as printed, cut from
+     the picture, and stays on while you move between clues. A clue that wasn't read at all is shown
+     approximately: the stretch of print between the clues around it. ✎ fixes a clue's text, with the
+     printed clue shown above the fields to copy from, 🔍 shows the whole page, and ⓘ the how-to guide.
      After reading, the app says if some clues were missed, and the how-to guide (shown once) mentions
      this too.
    - Typing a clue fix starts in Hebrew. On a phone, the system keyboard is asked to open in Hebrew and
      can switch to English as usual. TV keyboards often have no Hebrew, so on a TV the fix opens a
      built-in keyboard with Hebrew letters (finals included), digits and the punctuation clues use;
-     *EN* switches it to English (⇧ for a capital) and *עב* back. Choose a field with OK, type, then
-     *שמירה*.
+     *EN* switches it to English (⇧ for a capital) and *עב* back. In this dialog the arrows move
+     between its keys and fields: choose a field with OK, type, then *שמירה*.
    - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
      the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
-     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and ‹ › step
-     through the clues. Progress is saved automatically.
+     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and on a phone
+     ‹ › step through the clues. Progress is saved automatically.
    - Filling the last empty cell sets off confetti and a "כל הכבוד!" for a few seconds. The app doesn't
      know the answers, so a full grid counts as solved. Opening a finished puzzle doesn't repeat it, and
      with animations turned off in the system settings, only the message shows.
@@ -136,7 +143,9 @@ supports it.
 - `UploadServerTest`: the "send from phone" server on a real socket, and the page's close button.
 - `CelebrationTest`: confetti when the last cell is filled, gone a few seconds later, and none when a
   finished puzzle is opened.
-- `TvNavigationTest`: OK on a cell moves focus to the keyboard; typing; Back returns to the grid.
+- `TvNavigationTest`: with a remote, the keyboard keeps the focus. Viewing, the arrows move the grid's
+  cursor and OK starts typing; typing, they move between keys (to the key above or below on screen)
+  and OK types; Back returns to viewing.
 - `TextEntryTest`: the TV text keyboard types Hebrew by default, switches to English, and saves each
   field.
 - `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest` and their Hebrew

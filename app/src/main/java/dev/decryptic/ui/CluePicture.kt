@@ -76,26 +76,3 @@ fun ClueImage(image: ImageBitmap, maxHeight: Dp, modifier: Modifier = Modifier) 
             .testTag("clueImage"),
     )
 }
-
-/** Switches the clue bar between the clue as read and the clue as printed in the picture. */
-@Composable
-fun OriginalClueToggle(showing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(50)
-    val content = LocalContentColor.current
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = if (showing) MaterialTheme.colorScheme.primary else ComposeColor.Transparent,
-        contentColor = if (showing) MaterialTheme.colorScheme.onPrimary else content,
-        border = if (showing) null else BorderStroke(1.dp, content.copy(alpha = 0.6f)),
-        interactionSource = interaction,
-        modifier = modifier.focusRing(interaction, shape).semantics { selected = showing }.testTag("originalClue"),
-    ) {
-        Text(
-            stringResource(R.string.original_clue),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-        )
-    }
-}

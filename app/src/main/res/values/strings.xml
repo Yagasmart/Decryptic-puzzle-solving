@@ -107,11 +107,11 @@
     <string name="guide_select">הקישו על משבצת כדי לבחור את ההגדרה שלה. כשהמשבצת שייכת לשתי הגדרות, נבחרת זו שעוד לא נפתרה, או המאוזנת.</string>
     <string name="guide_switch">הקשה כפולה על משבצת מחליפה בין מאוזן למאונך. גם המקש ⇄ במקלדת עושה זאת.</string>
     <string name="guide_type">הקלידו את התשובה במקלדת שבתחתית המסך. ⌫ מוחק אות.</string>
-    <string name="guide_tv_select">בחרו משבצת בחצים ולחצו OK: ההגדרה שלה נבחרת והמיקוד עובר למקלדת.</string>
-    <string name="guide_tv_switch">לחיצה כפולה על OK מחליפה בין מאוזן למאונך. גם המקש ⇄ במקלדת עושה זאת.</string>
-    <string name="guide_tv_type">הקלידו בעזרת החצים ו-OK. ⌫ מוחק אות.</string>
-    <string name="guide_tv_back">כדי לחזור לתבנית, השתמשו בחצים או בכפתור החזרה בשלט.</string>
-    <string name="guide_more">החצים ‹ › ליד ההגדרה עוברים בין ההגדרות, העיפרון מתקן אותה והזכוכית המגדלת מציגה את התמונה המקורית. ההתקדמות נשמרת מעצמה.</string>
+    <string name="guide_tv_select">במצב תצוגה החצים בשלט מזיזים את הסמן בתשבץ, וההגדרה שלו מוצגת למעלה.</string>
+    <string name="guide_tv_switch">המקש ⇄ מחליף בין מאוזן למאונך.</string>
+    <string name="guide_tv_type">OK עובר למצב הקלדה: החצים זזים בין מקשי המקלדת, ו-OK מקליד את המקש המסומן. ⌫ מוחק אות.</string>
+    <string name="guide_tv_back">המקש \"תצוגה\" או כפתור החזרה בשלט חוזרים לתצוגה. במצב תצוגה, כפתור החזרה יוצא מהתשבץ. ההתקדמות נשמרת מעצמה.</string>
+    <string name="guide_more">החצים ‹ › ליד ההגדרה עוברים בין ההגדרות. ההתקדמות נשמרת מעצמה.</string>
 
     <!-- Text keyboard (TV) -->
     <string name="key_space">רווח</string>
@@ -125,11 +125,19 @@
     <string name="original_clue_approximate">ההגדרה לא אותרה בדיוק: היא בקטע הזה</string>
     <string name="clues_being_read">קורא את ההגדרות מהתמונה…</string>
     <string name="busy_opening">פותח את התשבץ…</string>
-    <string name="msg_clues_missing">חלק מההגדרות לא נקראו. הכפתור \"בתמונה\" מציג כל הגדרה כפי שהודפסה, ואפשר לתקן אותה (✎) תוך כדי פתרון.</string>
+    <string name="msg_clues_missing">חלק מההגדרות לא נקראו. המקש \"בתמונה\" במקלדת מציג כל הגדרה כפי שהודפסה, ואפשר לתקן אותה (✎) תוך כדי פתרון.</string>
     <string name="msg_clues_failed">לא הצלחנו לקרוא את ההגדרות. אפשר לראות אותן בתמונה (🔍) ולהקליד אותן (✎) תוך כדי פתרון.</string>
-    <string name="guide_original">הגדרה לא ברורה? הכפתור \"בתמונה\" בשורת ההגדרה מציג אותה כפי שהודפסה, ו-✎ מתקן את הטקסט שלה.</string>
+    <string name="guide_original">הגדרה לא ברורה? המקש \"בתמונה\" במקלדת מציג אותה כפי שהודפסה, 🔍 מציג את כל העמוד ו-✎ מתקן את הטקסט שלה.</string>
 
     <!-- A filled grid -->
     <string name="solved_title">כל הכבוד!</string>
     <string name="solved_text">התשבץ הושלם.</string>
+
+    <!-- TV: viewing and typing -->
+    <string name="mode_type">הקלדה</string>
+    <string name="mode_type_description">מעבר להקלדה</string>
+    <string name="mode_view">תצוגה</string>
+    <string name="mode_view_description">מעבר לתצוגה</string>
+    <string name="mode_viewing_hint">תצוגה: החצים זזים בתשבץ · OK להקלדה</string>
+    <string name="mode_typing_hint">הקלדה: החצים זזים במקלדת · OK מקליד · חזרה לתצוגה</string>
 </resources>
