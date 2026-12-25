@@ -159,9 +159,15 @@ fun SolveScreen(
         typing = on
         if (on) highlight = lastKey
     }
+    // A letter that finishes the entry (its last cell, or its last empty one) ends typing: the arrows
+    // move around the grid again, with the cursor already on the next entry in the same direction.
+    fun typeKey(letter: String) {
+        if (tv && typing && state.inputFinishesEntry()) setTyping(false)
+        actions.onLetter(letter)
+    }
     fun press(key: SolveKey) {
         when (key) {
-            is SolveKey.Letter -> actions.onLetter(key.letter)
+            is SolveKey.Letter -> typeKey(key.letter)
             SolveKey.Backspace -> actions.onBackspace()
             SolveKey.Switch -> actions.onSwitch()
             // Until the clues are located (or for clues read by Claude), the whole page is shown instead.
@@ -185,6 +191,7 @@ fun SolveScreen(
     val onTvKey: (KeyEvent) -> Boolean = { e ->
         handleTvKey(
             e, actions, typing,
+            onType = { typeKey(it) },
             moveKey = { dRow, dCol -> highlight = neighbour(keyRows, highlight, dRow, dCol) },
             press = {
                 if (!typing) {
@@ -310,12 +317,13 @@ fun SolveScreen(
  * grid's cursor; typing, they move between the keys. Either way they're always taken, so the focus never
  * leaves the keyboard. OK presses the highlighted key (viewing: starts typing). A hardware keyboard still
  * types, deletes and switches direction (space). Back is left to the screen: from typing it returns to
- * viewing, from viewing it leaves the puzzle.
+ * viewing, from viewing it leaves the puzzle. A letter that finishes the entry returns to viewing too.
  */
 private fun handleTvKey(
     e: KeyEvent,
     actions: SolveActions,
     typing: Boolean,
+    onType: (String) -> Unit,
     moveKey: (dRow: Int, dCol: Int) -> Unit,
     press: () -> Unit,
 ): Boolean {
@@ -335,7 +343,7 @@ private fun handleTvKey(
         Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (e.nativeKeyEvent.repeatCount == 0) press(); true }
         Key.Backspace, Key.Delete -> { actions.onBackspace(); true }
         Key.Spacebar -> { actions.onSwitch(); true }
-        else -> typeLetter(e, actions)
+        else -> typeLetter(e, onType)
     }
 }
 
@@ -354,14 +362,14 @@ private fun handleGridKey(e: KeyEvent, state: SolveState, actions: SolveActions)
         }
         Key.Backspace, Key.Delete -> { actions.onBackspace(); true }
         Key.Spacebar -> { actions.onSwitch(); true }
-        else -> typeLetter(e, actions)
+        else -> typeLetter(e, actions.onLetter)
     }
 }
 
-private fun typeLetter(e: KeyEvent, actions: SolveActions): Boolean {
+private fun typeLetter(e: KeyEvent, onType: (String) -> Unit): Boolean {
     val cp = e.utf16CodePoint
     if (cp <= 0 || !Character.isLetter(cp)) return false
-    actions.onLetter(String(Character.toChars(cp)).uppercase())
+    onType(String(Character.toChars(cp)).uppercase())
     return true
 }
 

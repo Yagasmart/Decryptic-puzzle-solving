@@ -76,8 +76,111 @@ class SolveStateTest {
         for (ch in listOf("ש", "ל", "ו", "מ", "ה")) s = s.input(ch)
         val entry = grid.entry(EntryKey(1, Direction.ACROSS))!!
         assertEquals(listOf("ש", "ל", "ו", "מ", "ה"), entry.cells.map { s.letterAt(it) })
-        assertEquals(entry.cells.last(), s.selection!!.cell)
     }
+
+    @Test
+    fun `after the last letter the cursor goes to the next entry in the same direction`() {
+        var s = fresh().tap(corner, 0)
+        repeat(5) { s = s.input("א") }
+        // 1 across → 4 across, on its first cell.
+        assertEquals(EntryKey(4, Direction.ACROSS), s.selectedEntry!!.key)
+        assertEquals(grid.entry(EntryKey(4, Direction.ACROSS))!!.cells.first(), s.selection!!.cell)
+
+        // 1 down → 2 down, not the next across entry.
+        var d = fresh().tap(corner, 0).switchDirection()
+        repeat(4) { d = d.input("א") }
+        assertEquals(EntryKey(2, Direction.DOWN), d.selectedEntry!!.key)
+    }
+
+    @Test
+    fun `the next entry opens on its first empty cell`() {
+        // (0,4) starts 4 across and 4 down: filling 4 down leaves 4 across with its first letter.
+        var s = fresh().selectEntry(grid.entry(EntryKey(4, Direction.DOWN))!!)
+        repeat(7) { s = s.input("א") }
+        s = s.selectEntry(grid.entry(EntryKey(1, Direction.ACROSS))!!)
+        repeat(5) { s = s.input("ב") }
+        assertEquals(Selection(grid.entry(EntryKey(4, Direction.ACROSS))!!.cells[1], Direction.ACROSS), s.selection)
+    }
+
+    @Test
+    fun `after the last entry of a direction the cursor goes on in clue order, round again`() {
+        // The last across clue leads to the first down one; the last down clue back to the first across.
+        var s = fresh().selectEntry(grid.across.last())
+        repeat(grid.across.last().length) { s = s.input("א") }
+        assertEquals(grid.down.first().key, s.selectedEntry!!.key)
+        var d = fresh().selectEntry(grid.down.last())
+        repeat(grid.down.last().length) { d = d.input("א") }
+        assertEquals(grid.across.first().key, d.selectedEntry!!.key)
+    }
+
+    @Test
+    fun `typing skips cells that are already filled`() {
+        val entry = grid.entry(EntryKey(1, Direction.ACROSS))!!
+        val s = fresh().withLetters(entry.cells[1], entry.cells[2]).tap(corner, 0).input("ב")
+        assertEquals(Selection(entry.cells[3], Direction.ACROSS), s.selection)
+    }
+
+    @Test
+    fun `with nothing empty after the cursor, typing goes back to an empty cell of the entry`() {
+        val entry = grid.entry(EntryKey(1, Direction.ACROSS))!!
+        val s = fresh().withLetters(entry.cells[1], entry.cells[2], entry.cells[3])
+            .copy(selection = Selection(entry.cells[4], Direction.ACROSS))
+            .input("ב")
+        assertEquals(Selection(entry.cells[0], Direction.ACROSS), s.selection)
+    }
+
+    @Test
+    fun `a filled entry leads to the next entry that still has an empty cell`() {
+        // 1 across is one letter short, and 4 across is already filled: the cursor skips to 7 across.
+        val entry = grid.entry(EntryKey(1, Direction.ACROSS))!!
+        val s = fresh().withLetters(*entry.cells.drop(1).toTypedArray()).fill(EntryKey(4, Direction.ACROSS))
+            .tap(corner, 0)
+            .input("ב")
+        assertEquals(EntryKey(7, Direction.ACROSS), s.selectedEntry!!.key)
+        // Retyping a letter of a filled entry moves on the same way.
+        val again = s.copy(selection = Selection(entry.cells[2], Direction.ACROSS)).input("ג")
+        assertEquals(EntryKey(7, Direction.ACROSS), again.selectedEntry!!.key)
+    }
+
+    @Test
+    fun `when the whole grid is filled the cursor stays`() {
+        val all = (0 until grid.rows * grid.cols).filter { !grid.isBlock(it / grid.cols, it % grid.cols) }
+        val s = fresh().withLetters(*all.drop(1).map { Cell(it / grid.cols, it % grid.cols) }.toTypedArray())
+        val first = Cell(all.first() / grid.cols, all.first() % grid.cols)
+        val typed = s.select(first).input("ב")
+        assertEquals(first, typed.selection!!.cell)
+        assertEquals(true, typed.isComplete())
+    }
+
+    @Test
+    fun `a letter finishes the entry when it leaves no empty cell in it`() {
+        val entry = grid.entry(EntryKey(1, Direction.ACROSS))!!
+        var s = fresh().tap(corner, 0)
+        repeat(4) {
+            assertEquals(false, s.inputFinishesEntry())
+            s = s.input("א")
+        }
+        assertEquals(true, s.inputFinishesEntry()) // the last empty cell, at the end
+
+        // The only gap is in the middle: filling it solves the entry.
+        val gap = s.input("א").backspaceAt(entry.cells[2])
+        assertEquals(true, gap.inputFinishesEntry())
+        // On the last cell with a gap before it, typing goes back to the gap instead.
+        assertEquals(false, gap.copy(selection = Selection(entry.cells[4], Direction.ACROSS)).inputFinishesEntry())
+        // Retyping a letter of a filled entry moves on too.
+        val solved = s.input("א").copy(selection = Selection(entry.cells[2], Direction.ACROSS))
+        assertEquals(true, solved.inputFinishesEntry())
+        assertEquals(false, fresh().inputFinishesEntry())
+    }
+
+    private fun SolveState.withLetters(vararg cells: Cell, letter: String = "א"): SolveState {
+        val l = letters.toMutableList()
+        cells.forEach { l[grid.index(it)] = letter }
+        return copy(letters = l)
+    }
+
+    private fun SolveState.backspaceAt(cell: Cell): SolveState =
+        copy(selection = Selection(cell, Direction.ACROSS)).backspace()
 
     @Test
     fun `final letters are written in their regular form`() {

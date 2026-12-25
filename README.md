@@ -60,7 +60,8 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      - **Viewing** (to start with): the arrows move the cursor around the grid (the selected entry,
        clue bar and clue list follow it), and OK switches to typing. The letters are dimmed.
      - **Typing:** the arrows move between the keys (up and down to the key above or below on screen),
-       and OK presses the highlighted key. Typing starts again on the last letter used.
+       and OK presses the highlighted key. Typing starts again on the last letter used. Once the clue
+       is filled, it's back to viewing, with the cursor on the next clue (see *Typing moves on* below).
      The first key of the bottom row (*הקלדה* / *תצוגה*) switches modes, and Back returns from typing to
      viewing; while viewing, Back leaves the puzzle. ⇄ switches across/down.
    - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
@@ -78,6 +79,10 @@ The app is in Hebrew by default, whatever the device language; English can be ch
      built-in keyboard with Hebrew letters (finals included), digits and the punctuation clues use;
      *EN* switches it to English (⇧ for a capital) and *עב* back. In this dialog the arrows move
      between its keys and fields: choose a field with OK, type, then *שמירה*.
+   - **Typing moves on:** after each letter the cursor goes to the clue's next empty cell, skipping
+     cells already filled (and back to an empty cell earlier in the clue, if there's none after). Once the
+     clue has no empty cell, it goes on to the next clue that still has one, in clue-list order (across,
+     then down, then round again), on its first empty cell. With the whole grid filled, it stays put.
    - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
      the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
      form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and on a phone

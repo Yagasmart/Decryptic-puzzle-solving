@@ -110,6 +110,83 @@ class TvNavigationTest {
     }
 
     @Test
+    fun `finishing an entry returns to viewing on the next entry, or on its last cell when it is the last`() {
+        val puzzle = Samples.hebrewPuzzle()
+        val grid = puzzle.grid
+        var state by mutableStateOf(SolveState(grid, puzzle.letters).firstCellState())
+        val actions = SolveActions(
+            onBack = {},
+            onTap = { state = state.tap(it, 0) },
+            onTapAt = { cell, t -> state = state.tap(cell, t) },
+            onSwitch = { state = state.switchDirection() },
+            onLetter = { state = state.input(it) },
+            onBackspace = { state = state.backspace() },
+            onMove = { dr, dc -> state.move(dr, dc)?.let { state = it; true } ?: false },
+            onSelectEntry = { state = state.selectEntry(it) },
+            onNextEntry = { state = state.nextEntry(it) },
+            onEditClue = { _, _, _ -> },
+            loadPicture = { null },
+        )
+        compose.setContent {
+            val inputMode = LocalInputModeManager.current
+            LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+            DecrypticTheme(isTv = true) { Surface { SolveScreen(puzzle, state, actions) } }
+        }
+        compose.waitForIdle()
+        val keyboard = compose.onNodeWithTag("keyboard")
+        fun press(key: Key, times: Int = 1) {
+            keyboard.performKeyInput { repeat(times) { pressKey(key) } }
+            compose.waitForIdle()
+        }
+
+        // 1 across has five letters: OK starts typing, and four letters later it's still typing.
+        val first = grid.across[0]
+        press(Key.DirectionCenter)
+        repeat(4) { press(Key.DirectionCenter) }
+        compose.onNodeWithContentDescription("ק").assertIsSelected()
+        assertEquals(first.cells.last(), state.selection!!.cell)
+
+        // The fifth solves it: viewing, with the cursor on the next across entry.
+        press(Key.DirectionCenter)
+        compose.onNodeWithTag("key-mode").assertIsSelected()
+        assertEquals(true, state.isSolved(first))
+        assertEquals(grid.across[1].key, state.selectedEntry!!.key)
+        assertEquals(grid.across[1].cells.first(), state.selection!!.cell)
+        // The arrows move in the grid again.
+        press(Key.DirectionLeft)
+        assertEquals(grid.across[1].cells[1], state.selection!!.cell)
+
+        // Typing skips cells already filled: with 4 across's third and fourth letters there, the second
+        // letter typed goes to the fifth cell.
+        val four = grid.across[1]
+        compose.runOnUiThread { state = state.withLetters(four.cells[2], four.cells[3]).selectEntry(four) }
+        compose.waitForIdle()
+        press(Key.DirectionCenter)
+        press(Key.DirectionCenter, times = 2)
+        assertEquals(four.cells[4], state.selection!!.cell)
+        compose.onNodeWithContentDescription("ק").assertIsSelected() // still typing
+
+        // After the last down entry the cursor goes round to the first entry still open (7 across, as
+        // 1 across is solved and 4 across is now filled too), viewing.
+        press(Key.DirectionCenter)
+        assertEquals(true, state.isSolved(four))
+        val last = grid.down.last()
+        compose.runOnUiThread { state = state.selectEntry(last) }
+        compose.waitForIdle()
+        press(Key.DirectionCenter)
+        repeat(last.length) { press(Key.DirectionCenter) }
+        compose.onNodeWithTag("key-mode").assertIsSelected()
+        assertEquals(true, state.isSolved(last))
+        assertEquals(grid.across[2].key, state.selectedEntry!!.key)
+    }
+
+    private fun SolveState.withLetters(vararg cells: Cell): SolveState {
+        val l = letters.toMutableList()
+        cells.forEach { l[grid.index(it)] = "א" }
+        return copy(letters = l)
+    }
+
+    @Test
     fun `the keys follow the keyboard layout, with the tools last`() {
         val hebrew = solveKeyRows(hebrew = true, hasPicture = true, modeKey = true)
         assertEquals(SolveKey.Backspace, hebrew[0].last())

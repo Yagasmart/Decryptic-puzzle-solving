@@ -109,7 +109,7 @@
     <string name="guide_type">Type the answer with the keyboard at the bottom. ⌫ deletes a letter.</string>
     <string name="guide_tv_select">While viewing, the remote\'s arrows move the cursor around the grid, and its clue shows above.</string>
     <string name="guide_tv_switch">The ⇄ key switches between across and down.</string>
-    <string name="guide_tv_type">OK switches to typing: the arrows move between the keys, and OK presses the highlighted one. ⌫ deletes a letter.</string>
+    <string name="guide_tv_type">OK switches to typing: the arrows move between the keys, and OK presses the highlighted one. ⌫ deletes a letter. Filled cells are skipped; once a clue is filled, you\'re back to viewing, with the cursor on the next clue that isn\'t.</string>
     <string name="guide_tv_back">The \"View\" key or the remote\'s Back button returns to viewing; while viewing, Back leaves the puzzle. Your progress is saved automatically.</string>
     <string name="guide_more">‹ › next to the clue go to the previous or next clue. Your progress is saved automatically.</string>
 

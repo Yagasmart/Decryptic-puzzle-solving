@@ -88,13 +88,47 @@ data class SolveState(
         return copy(selection = Selection(cell, entry.direction), lastTap = null)
     }
 
-    /** Type a letter (final Hebrew forms become regular) into the selected cell and move to the next cell of the entry. */
+    /**
+     * Type a letter (final Hebrew forms become regular) into the selected cell, then move on to the next
+     * empty cell of the entry, skipping filled ones (wrapping round to an empty cell before this one if
+     * there's none after it). Once the entry has no empty cell left, the cursor goes on to the next
+     * entry that still has one ([nextOpenEntry]), on its first empty cell. When the whole grid is filled,
+     * it stays where it is.
+     */
     fun input(letter: String): SolveState {
         val sel = selection ?: return this
         val updated = letters.toMutableList().also { it[grid.index(sel.cell)] = Letters.normalize(letter) }
-        val entry = grid.entryAt(sel.cell, sel.direction)
-        val nextCell = entry?.let { e -> e.cells.getOrNull(e.cells.indexOf(sel.cell) + 1) } ?: sel.cell
-        return copy(letters = updated, selection = sel.copy(cell = nextCell), lastTap = null)
+        val typed = copy(letters = updated, lastTap = null)
+        val entry = grid.entryAt(sel.cell, sel.direction) ?: return typed
+        val i = entry.cells.indexOf(sel.cell)
+        val empty = (entry.cells.drop(i + 1) + entry.cells.take(i)).firstOrNull { typed.letterAt(it).isEmpty() }
+        if (empty != null) return typed.copy(selection = sel.copy(cell = empty))
+        val next = typed.nextOpenEntry(entry) ?: return typed
+        return typed.selectEntry(next)
+    }
+
+    /**
+     * The entry after [entry] in clue order (all across clues, then all down clues, round again) that
+     * still has an empty cell; null when every other entry is filled.
+     */
+    fun nextOpenEntry(entry: Entry): Entry? {
+        val list = grid.across + grid.down
+        val i = list.indexOfFirst { it.key == entry.key }
+        if (i < 0) return null
+        return (1 until list.size).asSequence()
+            .map { list[(i + it) % list.size] }
+            .firstOrNull { e -> e.cells.any { letterAt(it).isEmpty() } }
+    }
+
+    /**
+     * Whether the next letter typed finishes the selected entry: it leaves no empty cell in it, so the
+     * cursor moves on to another entry. A TV remote then leaves typing and goes back to moving around the
+     * grid.
+     */
+    fun inputFinishesEntry(): Boolean {
+        val sel = selection ?: return false
+        val entry = grid.entryAt(sel.cell, sel.direction) ?: return false
+        return entry.cells.all { it == sel.cell || letterAt(it).isNotEmpty() }
     }
 
     /** Clear the selected cell, or step back and clear the previous cell when this one is already empty. */
