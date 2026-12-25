@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The manifest's start-up theme shows the logo while the app starts; from here on, the app's own.
+        setTheme(R.style.Theme_Decryptic)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)

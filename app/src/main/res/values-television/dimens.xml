@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Larger on a TV, seen from across the room. -->
+    <dimen name="launch_logo_width">520dp</dimen>
+    <dimen name="launch_logo_height">165dp</dimen>
+</resources>

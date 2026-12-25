@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown while the app starts (Android 11 and older; newer versions show the system splash screen):
+     the app's navy with its logo, the grid and name, in the middle. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launch_background" />
+    <item
+        android:width="@dimen/launch_logo_width"
+        android:height="@dimen/launch_logo_height"
+        android:drawable="@drawable/launch_logo"
+        android:gravity="center" />
+</layer-list>

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -20,26 +21,51 @@ android {
         versionName = "1.0"
     }
 
-    // As in AshdodTV: a dedicated key for sideloading, kept in the project so that every build (debug or
-    // release, from any machine) can update an already installed copy on the TV without uninstalling.
-    // It is NOT meant for publishing to an app store.
+    // No signing key is in the repo; both are optional files on the building machine, git-ignored:
+    // - release.properties: the private key published APKs are signed with (see the README).
+    // - keystore/sideload.properties: a development key, so builds from any of your machines update an
+    //   installed copy in place.
+    // Without them (e.g. a fresh clone), debug builds use Android's own debug key and release builds
+    // come out unsigned.
+    fun localProperties(path: String) = rootProject.file(path).takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
+    val releaseSigning = localProperties("release.properties")
+    val sideloadSigning = localProperties("keystore/sideload.properties")
     signingConfigs {
-        create("sideload") {
-            storeFile = rootProject.file("keystore/sideload.jks")
-            storePassword = "removed"
-            keyAlias = "sideload"
-            keyPassword = "removed"
+        if (sideloadSigning != null) {
+            create("sideload") {
+                storeFile = rootProject.file(sideloadSigning.getProperty("storeFile"))
+                storePassword = sideloadSigning.getProperty("storePassword")
+                keyAlias = sideloadSigning.getProperty("keyAlias")
+                keyPassword = sideloadSigning.getProperty("keyPassword")
+            }
+        }
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
         }
     }
 
     buildTypes {
         release {
-            // The Anthropic SDK relies on Jackson reflection; keep the release build unshrunk.
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("sideload")
+            // R8: drops unused code (most of the Anthropic SDK and its dependencies) and resources. The
+            // libraries' own rules plus proguard-rules.pro keep what is used by reflection or native code.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = when {
+                releaseSigning != null -> signingConfigs.getByName("release")
+                sideloadSigning != null -> signingConfigs.getByName("sideload")
+                else -> null
+            }
         }
         debug {
-            signingConfig = signingConfigs.getByName("sideload")
+            if (sideloadSigning != null) signingConfig = signingConfigs.getByName("sideload")
         }
     }
 
@@ -60,6 +86,8 @@ android {
                 "META-INF/NOTICE*",
                 "META-INF/*.md",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                // GraalVM native-image config (the Anthropic SDK's, 4 MB): of no use on Android.
+                "META-INF/native-image/**",
             )
         }
     }

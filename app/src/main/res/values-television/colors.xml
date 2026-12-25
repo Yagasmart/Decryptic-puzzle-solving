@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On a TV the app is always dark, whatever the system's night mode: no light window behind it. -->
+    <color name="window_background">#FF121318</color>
+</resources>

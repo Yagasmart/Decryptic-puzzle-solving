@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The start-up logo (launch_logo.png is 1200×380). -->
+    <dimen name="launch_logo_width">300dp</dimen>
+    <dimen name="launch_logo_height">95dp</dimen>
+</resources>

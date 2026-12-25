@@ -1,186 +1,246 @@
 # Decryptic
 
-Solve cryptic (and regular) crosswords from a picture, on an Android phone, tablet or Android TV.
+<div dir="rtl">
 
-Take a screenshot or photo of a crossword page, and Decryptic finds the grid, works out the numbering,
-reads the clue text, and lets you solve it on screen. It's built for Hebrew puzzles
-(right-to-left, such as "תרתי משמע") and also handles left-to-right ones.
+**פותרים תשבץ היגיון מצילום מסך, בטלפון או בטלוויזיה.** מצלמים את דף התשבץ (למשל "תרתי משמע"),
+והאפליקציה מוצאת את התבנית, קוראת את ההגדרות ומאפשרת לפתור על המסך: במגע בטלפון, או בשלט של
+Android TV. האפליקציה בעברית, עם אפשרות לאנגלית.
 
-The app is in Hebrew by default, whatever the device language; English can be chosen in *Settings*.
+**[הורדת האפליקציה (APK)](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk)**:
+Android 8.0 ומעלה, לטלפונים, לטאבלטים ול-Android TV.
 
-## How it works
+</div>
 
-1. **Load a picture.** On a phone: *Choose a picture*, *Browse files*, or share a screenshot to
-   Decryptic from any app. On a TV: *Send from phone*, which shows a QR code and a local address. Open
-   it on a phone on the same Wi-Fi network and upload the picture (the same page can also store the
-   API key, so you don't have to type it with the remote). Once the picture is sent, the page offers
-   *Close this page*. Browsers let a page close itself only in some cases (in-app viewers, say); where
-   it can't, the page says to use the phone's Back button instead.
-2. **Find the grid.** The grid is found on the device (no network needed): large connected structures
-   that are framed on all four sides are candidates, best first. If the page has several puzzles, use
-   *Another grid*, or drag the frame (on a TV: select the picture, press OK to pick an edge, and move
-   it with the arrows).
-3. **Check the grid.** "תרתי משמע" uses the same 11×11 grid every week, so a detected grid that matches
-   it (a few misread cells at most) is used exactly, and the app goes straight from the picture to
-   solving, without the framing and grid-check screens. Other grids: rows and columns are
-   counted from the regular spacing of the grid lines, and a cell is a block when its middle is mostly
-   dark. Black cells are tinted red over the picture, with
-   the computed numbers in blue next to the printed ones. Tap a cell to fix it, change the size, or
-   switch between right-to-left and left-to-right.
-4. **Read the clues.** The puzzle opens for solving right away, and the clues are read in the background
-   ("Reading the clues from the picture…" shows until they arrive, usually a few seconds). There's no
-   separate step to check them: an unclear clue can be compared with the picture and fixed while solving
-   (see *Solve*). If the app is closed before the clues are read, they're read when the puzzle is next
-   opened. Two ways to read them:
-   - **On the device (default, free, offline).** The clues follow the page's fixed layout: the across
-     clues are in the column right of the grid, and the down clues continue below them and then in the
-     two columns under the grid, down to the dotted separator line. Each column is read with
-     Tesseract's Hebrew model (coloured banners painted out), split at the "מאוזן"/"מאונך" headings and
-     at each numbered clue, and matched to the grid's entries in order, using each printed length such
-     as "(4,3)" as a check. OCR often drops the first digit of "11." or "20.", so the printed numbers
-     aren't trusted. On two full-size screenshots (#2238, #2239) this filed all 24 clues correctly
-     with every length right, and got 21 and 22 exactly right; the misses were single look-alike
-     letters (ד/ר, ב/נ) and a "1,500?". About 3.5 s on the emulator; expect longer on a TV box. Each
-     line's position on the page is kept, so every clue can be shown as printed.
-   - **With Claude.** With an Anthropic API key (Settings), Claude (`claude-sonnet-5-5`) transcribes
-     the clues of *that* puzzle from the whole page, matched to the grid's numbered entries, and reads
-     the title printed above the grid, which becomes the puzzle's name. Each read costs roughly
-     3–5 US cents. If it fails (no network, say), the clues are read on the device instead. Claude
-     doesn't say where each clue is printed, so for these puzzles *Original* opens the whole page.
+Solve Hebrew cryptic crosswords, such as "תרתי משמע", from a screenshot, on an Android phone, tablet or
+Android TV. Decryptic finds the grid, reads the clues, and lets you solve on screen, by touch or with a
+TV remote. It handles left-to-right puzzles too.
 
-   Without a text title, the puzzle is named with a picture of the title printed above the grid, or by
-   date when there's no printed title.
-5. **Solve.**
-   - Tapping a cell selects an entry. When the cell belongs to both an across and a down entry, you
-     get the one that isn't solved yet, or the across (horizontal) one when both or neither are.
-     Tapping another cell of the entry that's already selected only moves the cursor.
-   - Double-tap a cell to switch between its across and down entries.
-   - **On a TV remote:** the keyboard always keeps the focus, and everything else on screen follows the
-     grid's cursor. There are two modes, named in a line above the keyboard:
-     - **Viewing** (to start with): the arrows move the cursor around the grid (the selected entry,
-       clue bar and clue list follow it), and OK switches to typing. The letters are dimmed.
-     - **Typing:** the arrows move between the keys (up and down to the key above or below on screen),
-       and OK presses the highlighted key. Typing starts again on the last letter used. Once the clue
-       is filled, it's back to viewing, with the cursor on the next clue (see *Typing moves on* below).
-     The first key of the bottom row (*הקלדה* / *תצוגה*) switches modes, and Back returns from typing to
-     viewing; while viewing, Back leaves the puzzle. ⇄ switches across/down.
-   - The selected entry is highlighted and its clue is shown above the grid; the clue list follows
-     along.
-   - **The keyboard's bottom row:** on a TV the mode key, then *בתמונה* (Original), 🔍, ✎ and ⓘ
-     (*בתמונה* and 🔍 only when the puzzle's picture was kept).
-   - **Unclear clue?** *בתמונה* swaps the clue bar's text, as read, for the clue as printed, cut from
-     the picture, and stays on while you move between clues. A clue that wasn't read at all is shown
-     approximately: the stretch of print between the clues around it. ✎ fixes a clue's text, with the
-     printed clue shown above the fields to copy from, 🔍 shows the whole page, and ⓘ the how-to guide.
-     After reading, the app says if some clues were missed, and the how-to guide (shown once) mentions
-     this too.
-   - Typing a clue fix starts in Hebrew. On a phone, the system keyboard is asked to open in Hebrew and
-     can switch to English as usual. TV keyboards often have no Hebrew, so on a TV the fix opens a
-     built-in keyboard with Hebrew letters (finals included), digits and the punctuation clues use;
-     *EN* switches it to English (⇧ for a capital) and *עב* back. In this dialog the arrows move
-     between its keys and fields: choose a field with OK, type, then *שמירה*.
-   - **Typing moves on:** after each letter the cursor goes to the clue's next empty cell, skipping
-     cells already filled (and back to an empty cell earlier in the clue, if there's none after). Once the
-     clue has no empty cell, it goes on to the next clue that still has one, in clue-list order (across,
-     then down, then round again), on its first empty cell. With the whole grid filled, it stays put.
-   - Type with the built-in keyboard (Hebrew or QWERTY to match the puzzle), a hardware keyboard, or
-     the remote. As in printed Hebrew crosswords, final letters (ך ם ן ף ץ) are written in their regular
-     form (כ מ נ פ צ), so the keyboard leaves them out. ⇄ also switches direction, and on a phone
-     ‹ › step through the clues. Progress is saved automatically.
-   - Filling the last empty cell sets off confetti and a "כל הכבוד!" for a few seconds. The app doesn't
-     know the answers, so a full grid counts as solved. Opening a finished puzzle doesn't repeat it, and
-     with animations turned off in the system settings, only the message shows.
+**[Download Decryptic.apk](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk)**:
+Android 8.0 or later, one APK for phones, tablets and Android TV.
 
-## Build and run
+## Features
 
-The Gradle setup matches AshdodTV: Gradle 9.2.1, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, the same
-Gradle properties, SDK 35, Compose BOM 2024.12.01, a Gradle daemon on JDK 25
-(`gradle/gradle-daemon-jvm.properties`), and the OneDrive build-folder redirect. Android Studio's bundled
-JDK is all you need.
+- **From a picture to a puzzle in seconds.** The grid and its numbering are worked out on the device.
+  "תרתי משמע"'s weekly 11×11 grid is recognised exactly, and the puzzle opens straight away.
+- **Clues read for you.** By default this runs on the device with Tesseract OCR: free, offline and
+  private. With your own Anthropic API key, Claude can read them instead, more accurately.
+- **Unclear clue? See it as printed.** One key swaps the clue's text for the clue cut from your
+  picture, and another fixes the text.
+- **Made for the TV, too.** Send the picture from your phone by scanning a QR code, then solve with
+  the remote. The arrows move around the grid, and OK switches to typing on the on-screen keyboard.
+- **Typing that keeps up.** Filled cells are skipped, and a finished clue moves you on to the next
+  unfinished one. Progress saves automatically, and a full grid gets confetti.
+- **Hebrew first.** The app is in Hebrew (English is in Settings), with right-to-left numbering. Final
+  letters go in the grid in their regular form, as in print.
 
-**From Android Studio:** open the folder, pick your TV as the target device, and run **app**.
+## Install
 
-**From the command line:**
+The APK isn't in an app store, so Android asks you to allow installing it ("sideloading").
 
-```powershell
-.\gradlew :app:assembleRelease
-adb connect <tv-ip>:5555
-adb install -r app\build\outputs\apk\release\app-release.apk
+**Phone or tablet**
+
+1. On the device, open the
+   [download link](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk).
+2. Open the downloaded file. If Android asks, allow your browser (or Files app) to *install unknown
+   apps*, then tap *Install*.
+
+**Android TV**, any of:
+
+- **From a computer** with [adb](https://developer.android.com/tools/adb): turn on *Developer options*
+  and network (or USB) debugging on the TV, then run:
+
+  ```
+  adb connect <tv-ip>:5555
+  adb install Decryptic.apk
+  ```
+
+- **With a downloader app** on the TV (for example *Downloader*): enter the download link above, then
+  allow that app to install unknown apps when asked.
+- **With a "send files to TV" app** from your phone, then open the file on the TV.
+
+Decryptic then shows up in the TV's apps row.
+
+**Updates:** install a newer APK over the old one. Your puzzles are kept.
+
+**Check the download (optional):** release APKs are signed with Decryptic's own key. To verify, run
+`apksigner verify --print-certs Decryptic.apk`; the certificate's SHA-256 digest should be:
+
+```
+2c5d856c11083ae37fbd3a716b87f8a6cfc82750238b0a70df959ea97623a7bc
 ```
 
-Inside OneDrive, build output goes to `%LOCALAPPDATA%\GradleBuilds\Decryptic\...` (see the root
-`build.gradle.kts`).
+## Using Decryptic
 
-Debug and release builds are both signed with the sideload key in `keystore/` (SHA-1
-`F8:49:C9:93:24:8A:F8:1D:95:7C:DE:47:85:7E:3C:5E:DF:DA:67:43`), so any build can update a copy that's
-already installed. The key is for sideloading only, not for an app store. The single APK installs on
-phones, tablets and Android TV (it has a Leanback launcher entry and a TV banner). It needs Android 8.0
-or later (minSdk 26, for the date/time APIs the Anthropic SDK uses), where AshdodTV goes down to 6.0.
+1. **Get the puzzle as a picture.** A screenshot of the page works best. A photo works too if it's
+   flat and straight-on.
+2. **Load it:**
+   - **On a phone:** *Choose a picture*, *Browse files*, or share the picture to Decryptic from any app.
+   - **On a TV:** choose *Send from phone* and scan the QR code with a phone on the same Wi-Fi. Pick
+     the picture and send it; the page then offers to close itself.
+3. **Solve.** The puzzle opens right away, and the clues appear a few seconds later as they're read.
+   - **Touch:** tap a cell to choose its clue, or double-tap to switch between across and down. Type on
+     the keyboard at the bottom, and use ‹ › next to the clue to step through the clues.
+   - **TV remote:** there are two modes, named in a line above the keyboard.
+     - *Viewing* (the default): the arrows move around the grid, and OK switches to typing.
+     - *Typing:* the arrows move between keys, and OK types the highlighted letter. The *תצוגה* key or
+       Back returns to viewing; filling a clue does too.
+     - In viewing mode, Back leaves the puzzle.
+   - **Moving on:** after each letter the cursor goes to the clue's next empty cell. Once the clue is
+     full, it goes to the next clue that isn't.
+   - **The keyboard's bottom row:**
+     - *בתמונה* shows the clue as printed in your picture.
+     - 🔍 shows the whole page.
+     - ✎ fixes the clue's text; on a TV it opens a built-in Hebrew/English keyboard.
+     - ⓘ shows the how-to guide.
+     - On a TV, the row starts with the mode key.
+4. **Other puzzles** go through two quick checks first: framing the grid, then checking its cells. On a
+   TV, you move the frame with the remote.
 
-### API key
+### Reading clues with Claude (optional)
 
-Create a key at [console.anthropic.com](https://console.anthropic.com) and paste it in *Settings*, or,
-on a TV, on the *Send from phone* page. The key is stored only in the app's private storage. Pictures
-are sent to the Anthropic API only when the clues are read; each read is a single request with two
-images (the page and the grid crop). If a safety filter declines a request, the API is asked to retry
-it on a fallback model.
+For more accurate clue reading, paste an [Anthropic API key](https://console.anthropic.com) into
+*Settings*. On a TV you can paste it on the *Send from phone* page instead of typing it with the
+remote.
 
-## Tests
+- **Cost:** each puzzle is one request to Claude (`claude-sonnet-5-5`), about 3–5 US cents, billed
+  to your Anthropic account.
+- **Title:** Claude also reads the puzzle's printed title as text.
+- **Fallback:** if a request fails, the clues are read on the device instead.
 
-```powershell
-.\gradlew :app:testDebugUnitTest
-```
+## Privacy
 
-Unlike AshdodTV, the tests run on Android Studio's JDK 25: this project uses Robolectric 4.18, which
-supports it.
-
-- `GridTest`, `SolveStateTest`: right-to-left numbering, and the tap, double-tap, typing and arrow-key
-  rules.
-- `GridDetectorTest`: grid finding and reading on synthetic newspaper pages (several sizes, loose crops,
-  low resolution).
-- `TitleStripTest`, `ClueColumnsTest`: finding the printed title and the clue columns around the grid.
-- `OcrClueParserTest`: turning OCR text (with typical OCR flaws) into clues filed under the right entries,
-  and noting where each is printed (one box per column).
-- `ClueSpotTest`: where a clue is shown as printed, including clues that weren't read.
-- `OriginalClueTest`: *Original* on the clue bar shows the printed clue, and the TV fix dialog shows it too.
-  (The phone fix dialog isn't covered: under Robolectric any dialog with a text field never goes idle.)
-- `ClueReaderTest`: the Claude request and the parsing of its answer (no network).
-- `UploadServerTest`: the "send from phone" server on a real socket, and the page's close button.
-- `CelebrationTest`: confetti when the last cell is filled, gone a few seconds later, and none when a
-  finished puzzle is opened.
-- `TvNavigationTest`: with a remote, the keyboard keeps the focus. Viewing, the arrows move the grid's
-  cursor and OK starts typing; typing, they move between keys (to the key above or below on screen)
-  and OK types; Back returns to viewing.
-- `TextEntryTest`: the TV text keyboard types Hebrew by default, switches to English, and saves each
-  field.
-- `PhoneSolveScreenTest`, `TvSolveScreenTest`, `PhoneScreensTest`, `TvScreensTest` and their Hebrew
-  (right-to-left) counterparts: Robolectric tests that tap the rendered grid and write screenshots of
-  every screen, at phone and TV sizes, to `app/build/screenshots/`.
-
-To also check detection on a real picture (newspaper pages aren't committed), convert it to raw 8-bit
-grey, name it `<anything>_<width>x<height>.gray`, and point `DECRYPTIC_SAMPLE_GRAY` at it. Optionally
-set `DECRYPTIC_SAMPLE_PATTERN` to the expected rows, comma-separated, with `#` for blocks and `.` for
-white cells.
-
-## Project layout
-
-| Path | What's there |
-|---|---|
-| `model/` | `Grid` (numbering, entries), `Puzzle` (saved data), `SolveState` (selection and typing rules) |
-| `imaging/` | `GridDetector` and `LumaImage` (plain Kotlin, unit tested), `Images` (Android decoding/encoding) |
-| `claude/ClueReader.kt` | The Claude API call that reads the clues |
-| `server/UploadServer.kt` | The small web server behind *Send from phone* |
-| `data/` | Puzzle files and settings |
-| `ui/` | Jetpack Compose screens: home, receive, crop, grid check, clues, solve, settings |
+- **No account, ads or analytics.** Your puzzles and progress stay in the app's private storage on
+  your device.
+- ***Send from phone*** runs a small web page on your local network, only while that screen is open.
+  The page's address includes a random code.
+- **What reaches Anthropic:** pictures go to the Anthropic API only if you add an API key, and only
+  when the clues are read. Each read sends the page and a crop of the grid. Your key stays in the app's
+  private storage.
+- **Permissions:** the app asks only for network access, for the local page and for Claude.
 
 ## Limitations
 
-- Photos taken at an angle aren't straightened; the grid lines need to be roughly horizontal and
-  vertical. Screenshots and flat scans work best.
-- There is no answer checking: the app doesn't know the solutions.
+- **Layout:** on-device clue reading is tuned to the "תרתי משמע" layout: clues around the grid, under
+  "מאוזן" and "מאונך" headings. For other layouts, use Claude, or type a clue with ✎.
+- **Photos:** pictures taken at an angle aren't straightened. The grid lines need to be roughly
+  horizontal and vertical.
+- **No answer checking:** the app doesn't know the solutions, so a full grid counts as solved.
+- **TV remote:** it needs arrows, OK and Back.
 
-## Third-party data
+## Building from source
 
-On-device OCR uses [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) (Apache-2.0)
-and the Hebrew model `heb.traineddata` from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best)
-(Apache-2.0), bundled in `app/src/main/assets/tessdata/`.
+You need [Android Studio](https://developer.android.com/studio); its bundled JDK is enough. The build
+uses Gradle 9.2.1, Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Jetpack Compose and SDK 35, with
+minSdk 26.
+
+```
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest    # unit and screenshot tests
+```
+
+Or open the folder in Android Studio and run **app** on a phone, TV or emulator.
+
+**Signing:** no signing key is in the repo. On a fresh clone, debug builds use Android's own debug key,
+and release builds come out unsigned. Two optional files, both git-ignored, add keys; keep them and the
+keys private and backed up.
+
+- **`release.properties`** in the project root: the private key published APKs are signed with, so
+  nobody else can sign an update to them. With it, run `./gradlew :app:assembleRelease`.
+
+  ```
+  storeFile=C:/path/to/release.jks
+  storePassword=…
+  keyAlias=…
+  keyPassword=…
+  ```
+
+- **`keystore/sideload.properties`**: an optional development key, in the same format (its `storeFile`
+  can be relative to the project, e.g. `keystore/dev.jks`). Debug builds from any of your machines then
+  share one key, so they update an installed copy in place. Release builds use it when there's no
+  `release.properties`.
+
+**Shrinking:** release builds go through R8, which drops unused code and resources. That leaves about a
+third of the size: almost all of what remains is Tesseract's native libraries, one set per processor
+type.
+
+- Most libraries bring their own keep rules; `app/proguard-rules.pro` adds the rest (Tesseract4Android,
+  whose native code reaches into its Java classes by name).
+- R8 shortens class names. Keep `app/build/outputs/mapping/release/mapping.txt` from each published
+  build to read its stack traces.
+
+**Publishing a release:**
+
+1. Raise `versionCode` (and `versionName`) in `app/build.gradle.kts`.
+2. Build the release APK, then copy it to `dist/Decryptic.apk` (git-ignored) and its `mapping.txt`
+   beside it.
+3. Create a GitHub Release and attach it under that exact name, which the download links rely on.
+
+If the project sits inside a OneDrive folder, build output goes to `%LOCALAPPDATA%\GradleBuilds\` so
+that OneDrive's file locks don't break the build (see the root `build.gradle.kts`).
+
+### How it works
+
+- **Grid:** large structures framed on all four sides are grid candidates.
+  - Rows and columns are counted from the grid lines' regular spacing. A cell is a block when its
+    middle is mostly dark.
+  - A grid within a few cells of "תרתי משמע"'s known pattern is snapped to it exactly.
+  - Numbering follows the standard rule, read right to left for Hebrew puzzles.
+- **Clues on the device:**
+  - The columns around the grid are found from the page's fixed layout: the across clues are right of
+    the grid, and the down clues are below them and then in two columns under the grid, down to the
+    dotted separator.
+  - Coloured banners are painted out, and each column is read with
+    [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) and the Hebrew
+    [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) model.
+  - The text is split at the headings and numbers, then matched to the grid's entries in order, using
+    printed lengths such as "(4,3)" as checks. OCR often drops digits, so the numbers alone aren't
+    trusted.
+  - On two full-size screenshots, all 24 clues were filed correctly with every length right, and 21–22
+    were letter-perfect.
+  - Each OCR line's position is kept, so a clue can be shown as printed.
+- **Clues with Claude:** the page and a grid crop go to the Anthropic API with the list of numbered
+  entries, and come back as structured output.
+
+### Tests
+
+`./gradlew :app:testDebugUnitTest` runs JVM and [Robolectric](https://robolectric.org) tests:
+
+- grid numbering and the tap, typing and arrow rules (`GridTest`, `SolveStateTest`);
+- grid detection on synthetic pages (`GridDetectorTest`), the title and clue columns (`TitleStripTest`,
+  `ClueColumnsTest`), and OCR parsing (`OcrClueParserTest`);
+- the Claude request and response, with no network (`ClueReaderTest`);
+- the upload server on a real socket (`UploadServerTest`);
+- TV remote navigation (`TvNavigationTest`);
+- screenshots of every screen at phone and TV sizes, in Hebrew and English, written to
+  `app/build/screenshots/`.
+
+No newspaper pages are committed. To check detection on a real picture, convert it to raw 8-bit grey
+named `<anything>_<width>x<height>.gray` and point `DECRYPTIC_SAMPLE_GRAY` at it.
+
+### Project layout
+
+| Path (under `app/src/main/java/dev/decryptic/`) | What's there |
+|---|---|
+| `model/` | `Grid` (numbering, entries), `Puzzle` (saved data), `SolveState` (selection and typing rules) |
+| `imaging/` | Grid detection, title and clue-column finding, image helpers |
+| `ocr/` | On-device clue reading (Tesseract) and parsing |
+| `claude/` | Reading the clues with Claude |
+| `server/` | The *Send from phone* web server |
+| `data/` | Puzzle files and settings |
+| `ui/` | Jetpack Compose screens |
+
+## Disclaimer
+
+Decryptic is an independent project, not affiliated with the publishers or setters of the puzzles it
+reads. It doesn't include or distribute any puzzles: you load your own copies, and the puzzles remain
+the copyright of their authors and publishers.
+
+## License
+
+Copyright © 2026 Yagasmart. All rights reserved.
+
+You're welcome to download and use the app. The source code is published for reference, but no license
+is granted to copy, modify or redistribute it.
+
+Decryptic includes third-party software under its own licenses. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
