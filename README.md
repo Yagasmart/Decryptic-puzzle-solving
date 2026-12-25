@@ -6,7 +6,7 @@
 והאפליקציה מוצאת את התבנית, קוראת את ההגדרות ומאפשרת לפתור על המסך: במגע בטלפון, או בשלט של
 Android TV. האפליקציה בעברית, עם אפשרות לאנגלית.
 
-**[הורדת האפליקציה (APK)](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk)**:
+**[הורדת האפליקציה (APK)](https://github.com/Yagasmart/Decryptic-puzzle-solving/releases/latest/download/Decryptic.apk)**:
 Android 8.0 ומעלה, לטלפונים, לטאבלטים ול-Android TV.
 
 </div>
@@ -15,7 +15,7 @@ Solve Hebrew cryptic crosswords, such as "תרתי משמע", from a screenshot,
 Android TV. Decryptic finds the grid, reads the clues, and lets you solve on screen, by touch or with a
 TV remote. It handles left-to-right puzzles too.
 
-**[Download Decryptic.apk](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk)**:
+**[Download Decryptic.apk](https://github.com/Yagasmart/Decryptic-puzzle-solving/releases/latest/download/Decryptic.apk)**:
 Android 8.0 or later, one APK for phones, tablets and Android TV.
 
 ## Features
@@ -40,7 +40,7 @@ The APK isn't in an app store, so Android asks you to allow installing it ("side
 **Phone or tablet**
 
 1. On the device, open the
-   [download link](https://github.com/Yagasmart/Decryptic/releases/latest/download/Decryptic.apk).
+   [download link](https://github.com/Yagasmart/Decryptic-puzzle-solving/releases/latest/download/Decryptic.apk).
 2. Open the downloaded file. If Android asks, allow your browser (or Files app) to *install unknown
    apps*, then tap *Install*.
 
