@@ -55,7 +55,6 @@ class TvNavigationTest {
             onMove = { dr, dc -> state.move(dr, dc)?.let { state = it; true } ?: false },
             onSelectEntry = { state = state.selectEntry(it) },
             onNextEntry = { state = state.nextEntry(it) },
-            onEditClue = { _, _, _ -> },
             loadPicture = { null },
         )
         compose.setContent {
@@ -124,7 +123,6 @@ class TvNavigationTest {
             onMove = { dr, dc -> state.move(dr, dc)?.let { state = it; true } ?: false },
             onSelectEntry = { state = state.selectEntry(it) },
             onNextEntry = { state = state.nextEntry(it) },
-            onEditClue = { _, _, _ -> },
             loadPicture = { null },
         )
         compose.setContent {
@@ -187,18 +185,19 @@ class TvNavigationTest {
     }
 
     @Test
-    fun `the keys follow the keyboard layout, with the tools last`() {
-        val hebrew = solveKeyRows(hebrew = true, hasPicture = true, modeKey = true)
+    fun `the keys follow the keyboard layout, with the mode key and guide last on a TV`() {
+        val hebrew = solveKeyRows(hebrew = true, tv = true)
         assertEquals(SolveKey.Backspace, hebrew[0].last())
         assertEquals(SolveKey.Switch, hebrew[2].last())
-        assertEquals(listOf(SolveKey.Mode, SolveKey.Printed, SolveKey.Page, SolveKey.Fix, SolveKey.Guide), hebrew[3])
-        // A phone has no modes; without the picture there's nothing to show.
-        assertEquals(listOf(SolveKey.Fix, SolveKey.Guide), solveKeyRows(hebrew = false, hasPicture = false)[3])
+        assertEquals(listOf(SolveKey.Mode, SolveKey.Guide), hebrew[3])
+        // A phone has no modes, and its guide button is in the top bar: just the letters.
+        assertEquals(3, solveKeyRows(hebrew = true, tv = false).size)
+        assertEquals(3, solveKeyRows(hebrew = false, tv = false).size)
     }
 
     @Test
     fun `arrows move to the key next to it on screen, and stop at the edges`() {
-        val rows = solveKeyRows(hebrew = true, hasPicture = false, modeKey = true)
+        val rows = solveKeyRows(hebrew = true, tv = true)
         // Along a row, and not past its ends.
         assertEquals(KeyPos(0, 1), neighbour(rows, KeyPos(0, 0), 0, 1))
         assertEquals(KeyPos(0, 0), neighbour(rows, KeyPos(0, 0), 0, -1))
@@ -208,7 +207,7 @@ class TvNavigationTest {
         assertEquals(KeyPos(3, 1), neighbour(rows, KeyPos(3, 1), 1, 0))
         // ⌫ (top right) is above ל (the last letter of the second row).
         assertEquals(KeyPos(1, 7), neighbour(rows, KeyPos(0, 6), 1, 0))
-        // The wide mode key (bottom left) leads up to ב, above it on screen.
-        assertEquals(KeyPos(2, 2), neighbour(rows, KeyPos(3, 0), -1, 0))
+        // The guide key (bottom right) leads up to ת, above it on screen.
+        assertEquals(KeyPos(2, 7), neighbour(rows, KeyPos(3, 1), -1, 0))
     }
 }

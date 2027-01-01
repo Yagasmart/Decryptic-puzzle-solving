@@ -27,8 +27,6 @@ import dev.decryptic.imaging.LumaImage
 import dev.decryptic.imaging.NormRect
 import dev.decryptic.imaging.TitleStrip
 import dev.decryptic.model.Cell
-import dev.decryptic.model.Clue
-import dev.decryptic.model.Direction
 import dev.decryptic.model.Entry
 import dev.decryptic.model.EntryKey
 import dev.decryptic.model.Grid
@@ -335,8 +333,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Saves the puzzle and opens it to solve right away. The clues are read from the picture meanwhile and
-     * appear as soon as they're ready; any that are unclear can be compared with the picture and fixed while
-     * solving.
+     * appear as soon as they're ready, each with the way it's printed in the picture.
      */
     private suspend fun saveAndSolve(d: Draft) {
         val det = d.detection ?: return
@@ -493,16 +490,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun upsertClue(clues: List<Clue>, entry: Entry, text: String, enumeration: String): List<Clue> {
-        val existing = clues.firstOrNull { it.number == entry.number && it.direction == entry.direction }
-        val others = clues.filterNot { it === existing }
-        // Where the clue is printed stays known after its text is corrected.
-        val areas = existing?.areas.orEmpty()
-        val updated = if (text.isBlank() && enumeration.isBlank() && areas.isEmpty()) others
-        else others + Clue(entry.number, entry.direction, text.trim(), enumeration.trim(), areas)
-        return updated.sortedWith(compareBy({ it.direction }, { it.number }))
-    }
-
     // ---- Solve ----
 
     private fun updateSolve(transform: (SolveState) -> SolveState?) {
@@ -526,12 +513,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val next = s.move(dRow, dCol) ?: return false
         _solve.value = next
         return true
-    }
-
-    fun setClue(entry: Entry, text: String, enumeration: String) {
-        val p = _puzzle.value ?: return
-        _puzzle.value = p.copy(clues = upsertClue(p.clues, entry, text, enumeration))
-        scheduleSave()
     }
 
     private fun currentPuzzle(): Puzzle? {

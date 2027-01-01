@@ -30,6 +30,18 @@ class ClueSpotTest {
     }
 
     @Test
+    fun `it is as wide as its column of print, even between short clues`() {
+        // 4 across wasn't read. The clues around it are short, but 8 across fills the column's width.
+        val p = puzzle(
+            Clue(1, ACROSS, "א", areas = listOf(Area(0.85f, 0.10f, 1f, 0.12f))),
+            Clue(7, ACROSS, "ג", areas = listOf(Area(0.80f, 0.16f, 1f, 0.18f))),
+            Clue(8, ACROSS, "ד", areas = listOf(Area(0.60f, 0.19f, 1f, 0.21f))),
+            Clue(6, DOWN, "ו", areas = listOf(Area(0.10f, 0.80f, 0.40f, 0.82f))), // another column
+        )
+        assertEquals(ClueSpot(listOf(Area(0.60f, 0.10f, 1f, 0.18f)), approximate = true), p.clueSpot(entry(4, ACROSS)))
+    }
+
+    @Test
     fun `between columns it is at the foot of one or the head of the next`() {
         // Down clues in print order: ... 6, 10, 12. 6 ends the middle column, 12 starts the left one.
         val six = Area(0.35f, 0.80f, 0.65f, 0.82f)

@@ -40,7 +40,7 @@ class CelebrationTest {
         val actions = SolveActions(
             onBack = {}, onTap = {}, onTapAt = { _, _ -> }, onSwitch = {},
             onLetter = { state = state.input(it) }, onBackspace = {},
-            onMove = { _, _ -> false }, onSelectEntry = {}, onNextEntry = {}, onEditClue = { _, _, _ -> },
+            onMove = { _, _ -> false }, onSelectEntry = {}, onNextEntry = {},
             loadPicture = { null },
         )
         val puzzle = Samples.hebrewPuzzle(letters)

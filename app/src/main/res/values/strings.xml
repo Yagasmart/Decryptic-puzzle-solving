@@ -6,7 +6,6 @@
     <string name="settings">הגדרות</string>
     <string name="save">שמירה</string>
     <string name="cancel">ביטול</string>
-    <string name="close">סגירה</string>
     <string name="delete">מחיקה</string>
     <string name="across">מאוזן</string>
     <string name="down">מאונך</string>
@@ -64,16 +63,12 @@
     <string name="clues_idle">אפשר לקרוא את טקסט ההגדרות מהתמונה בעזרת Claude.</string>
 
     <!-- Solve -->
-    <string name="show_picture">התמונה המקורית</string>
-    <string name="edit_clue">עריכת הגדרה</string>
     <string name="previous_clue">ההגדרה הקודמת</string>
     <string name="next_clue">ההגדרה הבאה</string>
     <string name="tap_a_cell">הקישו על משבצת כדי לראות את ההגדרה שלה.</string>
     <string name="letters_count">%1$d אותיות</string>
-    <string name="no_clue_text">אין טקסט להגדרה. הקישו על העיפרון כדי להוסיף.</string>
+    <string name="no_clue_text">אין טקסט להגדרה.</string>
     <string name="solved">מולא</string>
-    <string name="clue_text">הגדרה</string>
-    <string name="clue_enumeration">אורך, למשל (4,3)</string>
     <string name="key_backspace">מחיקת אות</string>
     <string name="key_switch">החלפה מאוזן/מאונך</string>
 
@@ -113,21 +108,14 @@
     <string name="guide_tv_back">המקש \"תצוגה\" או כפתור החזרה בשלט חוזרים לתצוגה. במצב תצוגה, כפתור החזרה יוצא מהתשבץ. ההתקדמות נשמרת מעצמה.</string>
     <string name="guide_more">החצים ‹ › ליד ההגדרה עוברים בין ההגדרות. ההתקדמות נשמרת מעצמה.</string>
 
-    <!-- Text keyboard (TV) -->
-    <string name="key_space">רווח</string>
-    <string name="key_shift">אותיות גדולות</string>
-    <string name="keyboard_to_english">מעבר לאנגלית</string>
-    <string name="keyboard_to_hebrew">מעבר לעברית</string>
-
     <!-- The clue as printed -->
-    <string name="original_clue">בתמונה</string>
     <string name="original_clue_description">ההגדרה כפי שהודפסה</string>
-    <string name="original_clue_approximate">ההגדרה לא אותרה בדיוק: היא בקטע הזה</string>
+    <string name="original_clue_approximate">ההגדרה לא נקראה. היא מודפסת בקטע הזה:</string>
     <string name="clues_being_read">קורא את ההגדרות מהתמונה…</string>
     <string name="busy_opening">פותח את התשבץ…</string>
-    <string name="msg_clues_missing">חלק מההגדרות לא נקראו. המקש \"בתמונה\" במקלדת מציג כל הגדרה כפי שהודפסה, ואפשר לתקן אותה (✎) תוך כדי פתרון.</string>
-    <string name="msg_clues_failed">לא הצלחנו לקרוא את ההגדרות. אפשר לראות אותן בתמונה (🔍) ולהקליד אותן (✎) תוך כדי פתרון.</string>
-    <string name="guide_original">הגדרה לא ברורה? המקש \"בתמונה\" במקלדת מציג אותה כפי שהודפסה, 🔍 מציג את כל העמוד ו-✎ מתקן את הטקסט שלה.</string>
+    <string name="msg_clues_missing">חלק מההגדרות לא נקראו. אם אפשר, יוצג במקומן הקטע שבו הן מודפסות.</string>
+    <string name="msg_clues_failed">לא הצלחנו לקרוא את ההגדרות. נסו תמונה ברורה יותר.</string>
+    <string name="guide_original">מתחת לטקסט של ההגדרה היא מוצגת גם כפי שהודפסה, למקרה שאות נקראה לא נכון.</string>
 
     <!-- A filled grid -->
     <string name="solved_title">כל הכבוד!</string>

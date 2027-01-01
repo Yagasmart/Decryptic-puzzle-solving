@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 
 private val guideShots: String = System.getProperty("decryptic.screenshots") ?: "build/screenshots"
 
-private fun noActions() = SolveActions({}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> false }, {}, {}, { _, _, _ -> }, { null })
+private fun noActions() = SolveActions({}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> false }, {}, {}, { null })
 
 abstract class SolveGuideBase(private val tv: Boolean, private val prefix: String) {
     @get:Rule

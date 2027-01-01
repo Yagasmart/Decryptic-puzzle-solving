@@ -196,7 +196,13 @@ data class Puzzle(
                 after?.let { it.copy(top = it.top - NEARBY) },
             )
         }
-        return areas.takeIf { it.isNotEmpty() }?.let { a -> ClueSpot(a.map(Area::clamped), approximate = true) }
+        // As wide as the whole column of print: the clue may be longer than the ones around it.
+        val located = clues.flatMap { it.areas }
+        val wide = areas.map { a ->
+            val column = located.filter { it.sameColumn(a) }
+            a.copy(left = column.minOf { it.left }, right = column.maxOf { it.right }).clamped()
+        }
+        return wide.takeIf { it.isNotEmpty() }?.let { ClueSpot(it, approximate = true) }
     }
 
     /** Fraction of white cells that have a letter, 0..1. */

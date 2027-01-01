@@ -42,7 +42,6 @@ private class Harness(puzzle: Puzzle) {
         onMove = { dr, dc -> state.move(dr, dc)?.let { state = it; true } ?: false },
         onSelectEntry = { state = state.selectEntry(it) },
         onNextEntry = { state = state.nextEntry(it) },
-        onEditClue = { _, _, _ -> },
         loadPicture = { null },
         loadTitleImage = { p -> if (p.titleImageFile != null) sampleTitleImage() else null },
     )

@@ -2,10 +2,7 @@ package dev.decryptic.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,15 +10,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,17 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,10 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -62,19 +53,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.decryptic.R
 import dev.decryptic.model.Cell
 import dev.decryptic.model.Direction
@@ -94,7 +79,6 @@ class SolveActions(
     val onMove: (dRow: Int, dCol: Int) -> Boolean,
     val onSelectEntry: (Entry) -> Unit,
     val onNextEntry: (forward: Boolean) -> Unit,
-    val onEditClue: (Entry, String, String) -> Unit,
     val loadPicture: suspend () -> Bitmap?,
     val loadTitleImage: suspend (Puzzle) -> ImageBitmap? = { null },
 )
@@ -113,26 +97,18 @@ fun SolveScreen(
 ) {
     var guideOpen by remember { mutableStateOf(showGuide) }
     val tv = LocalIsTv.current
-    var editing by remember { mutableStateOf<Entry?>(null) }
-    var showPicture by remember { mutableStateOf(false) }
     val entry = state.selectedEntry
 
-    // The clue as printed: shown in the clue bar instead of the text read from it, and beside the text
-    // while fixing it. Needs the page picture and to know where the clues are printed.
-    var showOriginal by remember { mutableStateOf(false) }
+    // The clue as printed, always shown under the text read from it: a misread letter is plain to see.
+    // Needs to know where the clues are printed, which reading them on the device notes (Claude doesn't).
     var page by remember { mutableStateOf<Bitmap?>(null) }
     val located = puzzle.clues.any { it.areas.isNotEmpty() }
-    LaunchedEffect(showOriginal, editing, located) {
-        if (page == null && located && (showOriginal || editing != null)) page = actions.loadPicture()
-    }
-    @Composable
-    fun printed(e: Entry?): ImageBitmap? {
-        val spot = e?.let { puzzle.clueSpot(it) }
+    LaunchedEffect(located) { if (located && page == null) page = actions.loadPicture() }
+    val spot = entry?.let { puzzle.clueSpot(it) }
+    val printed = remember(page, spot) {
         val p = page
-        return remember(p, spot) { if (p == null || spot == null) null else cropClue(p, spot, puzzle.rightToLeft)?.asImageBitmap() }
+        if (p == null || spot == null) null else cropClue(p, spot, puzzle.rightToLeft)?.asImageBitmap()
     }
-    val original = if (showOriginal) printed(entry) else null
-    val approximate = entry?.let { puzzle.clueSpot(it)?.approximate } ?: false
 
     // Confetti the moment the last empty cell is filled (not when a finished puzzle is opened).
     val complete = state.isComplete()
@@ -143,10 +119,7 @@ fun SolveScreen(
         wasComplete = complete
     }
 
-    // The keyboard: the letters with ⌫ and ⇄, then the tools (on a TV, the mode key first).
-    val keyRows = remember(puzzle.rightToLeft, puzzle.imageFile, tv) {
-        solveKeyRows(puzzle.rightToLeft, puzzle.imageFile != null, modeKey = tv)
-    }
+    val keyRows = remember(puzzle.rightToLeft, tv) { solveKeyRows(puzzle.rightToLeft, tv) }
 
     // TV: the keyboard always holds the focus, and the screen follows the grid's cursor. Viewing, the
     // arrows move the cursor around the grid and OK starts typing. Typing, the arrows move between the
@@ -170,24 +143,19 @@ fun SolveScreen(
             is SolveKey.Letter -> typeKey(key.letter)
             SolveKey.Backspace -> actions.onBackspace()
             SolveKey.Switch -> actions.onSwitch()
-            // Until the clues are located (or for clues read by Claude), the whole page is shown instead.
-            SolveKey.Printed -> if (located) showOriginal = !showOriginal else showPicture = true
-            SolveKey.Page -> showPicture = true
-            SolveKey.Fix -> if (entry != null) editing = entry
             SolveKey.Guide -> guideOpen = true
             SolveKey.Mode -> setTyping(!typing)
         }
     }
     val keyboardFocus = remember { FocusRequester() }
-    val dialogOpen = guideOpen || showPicture || editing != null
-    LaunchedEffect(dialogOpen) {
-        if (tv && !dialogOpen) {
+    LaunchedEffect(guideOpen) {
+        if (tv && !guideOpen) {
             // The keyboard is laid out (composed inside BoxWithConstraints) only after this first runs.
             withFrameNanos { }
             runCatching { keyboardFocus.requestFocus() }
         }
     }
-    BackHandler(enabled = tv && typing && !dialogOpen) { setTyping(false) }
+    BackHandler(enabled = tv && typing && !guideOpen) { setTyping(false) }
     val onTvKey: (KeyEvent) -> Boolean = { e ->
         handleTvKey(
             e, actions, typing,
@@ -230,7 +198,6 @@ fun SolveScreen(
                         typing -> keyRows[highlight.row][highlight.col]
                         else -> SolveKey.Mode
                     },
-                    printedOn = showOriginal && located,
                     typing = !tv || typing,
                 )
             }
@@ -240,7 +207,10 @@ fun SolveScreen(
                 puzzle.textTitle(),
                 onBack = actions.onBack,
                 titleContent = { PuzzleTitle(puzzle, actions.loadTitleImage, MaterialTheme.typography.titleLarge, 40.dp) },
-            )
+            ) {
+                // On a TV the focus never leaves the keyboard, so the guide is a key there.
+                if (!tv) RingIconButton(Icons.Filled.Info, stringResource(R.string.guide_title), { guideOpen = true })
+            }
         }
         val clueBar: @Composable () -> Unit = {
             ClueBar(
@@ -248,8 +218,11 @@ fun SolveScreen(
                 onPrev = { actions.onNextEntry(false) },
                 onNext = { actions.onNextEntry(true) },
                 reading = readingClues,
-                original = original,
-                approximate = approximate,
+                printed = printed,
+                approximate = spot?.approximate ?: false,
+                // Above the grid (a phone held upright), the bar must keep its height from clue to clue:
+                // otherwise the grid would move between the two taps of a double tap.
+                steady = located && !landscape,
             )
         }
         val grid: @Composable (Modifier) -> Unit = { m ->
@@ -292,18 +265,6 @@ fun SolveScreen(
 
     LaunchedEffect(Unit) { if (!tv) runCatching { gridFocus.requestFocus() } }
 
-    editing?.let { e ->
-        val clue = puzzle.clueFor(e)
-        EditClueDialog(
-            title = entryLabel(e),
-            initialText = clue?.text.orEmpty(),
-            initialEnumeration = clue?.enumeration?.ifBlank { null } ?: "(${e.length})",
-            picture = printed(e),
-            onSave = { t, en -> actions.onEditClue(e, t, en); editing = null },
-            onDismiss = { editing = null },
-        )
-    }
-    if (showPicture) PictureDialog(actions.loadPicture) { showPicture = false }
     if (guideOpen) {
         SolveGuide(onDismiss = {
             guideOpen = false
@@ -378,8 +339,9 @@ fun entryLabel(entry: Entry): String =
     "${entry.number} " + stringResource(if (entry.direction == Direction.ACROSS) R.string.across else R.string.down)
 
 /**
- * The clue of the selected entry, always in view: as read, or (with [onOriginal]'s toggle) as printed in
- * the picture, for clues that were read wrongly or not at all.
+ * The clue of the selected entry, always in view: its text as read and, under it, the clue as [printed] in
+ * the picture. For a clue that wasn't read, [printed] is the part of the page it's in ([approximate]).
+ * [steady] keeps the bar the same height for every clue.
  */
 @Composable
 private fun ClueBar(
@@ -388,8 +350,9 @@ private fun ClueBar(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     reading: Boolean,
-    original: ImageBitmap?,
+    printed: ImageBitmap?,
     approximate: Boolean,
+    steady: Boolean,
 ) {
     val tv = LocalIsTv.current
     Surface(
@@ -414,30 +377,32 @@ private fun ClueBar(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (original != null) {
-                        ClueImage(original, maxHeight = if (tv) 120.dp else 110.dp, Modifier.padding(top = 4.dp))
-                        if (approximate) {
-                            Text(
-                                stringResource(R.string.original_clue_approximate),
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(top = 2.dp).alpha(0.75f),
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = text ?: stringResource(if (reading) R.string.clues_being_read else R.string.no_clue_text),
-                            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth().alpha(if (text == null) 0.6f else 1f),
-                        )
-                    }
+                    val style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content)
+                    // Steady: room for two lines of text and the print, the same for every clue.
+                    val room = with(LocalDensity.current) { (style.lineHeight * 2).toDp() } + 4.dp + PRINTED_HEIGHT
+                    Column(if (steady) Modifier.fillMaxWidth().height(room) else Modifier.fillMaxWidth()) { Text(
+                        text = text ?: stringResource(
+                            when {
+                                printed != null && approximate -> R.string.original_clue_approximate
+                                reading -> R.string.clues_being_read
+                                else -> R.string.no_clue_text
+                            },
+                        ),
+                        style = style,
+                        maxLines = if (steady) 2 else 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().alpha(if (text == null) 0.6f else 1f),
+                    )
+                    printed?.let { ClueImage(it, maxHeight = if (steady) PRINTED_HEIGHT else 96.dp, Modifier.padding(top = 4.dp)) } }
                 }
             } }
             if (!tv) RingIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_clue), onNext)
         }
     }
 }
+
+/** Room for the printed clue on a phone: three lines of print at a readable size. */
+private val PRINTED_HEIGHT = 72.dp
 
 private sealed interface ClueRow {
     data class Header(val direction: Direction) : ClueRow
@@ -512,116 +477,4 @@ private fun ClueListItemContent(entry: Entry, clue: dev.decryptic.model.Clue?, s
             }
         }
     }
-}
-
-@Composable
-fun EditClueDialog(
-    title: String,
-    initialText: String,
-    initialEnumeration: String,
-    /** The clue as printed, to copy from. */
-    picture: ImageBitmap? = null,
-    onSave: (String, String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    // TV keyboards often have no Hebrew and can't switch language: use the built-in text keyboard.
-    if (LocalIsTv.current) {
-        TextEntryDialog(
-            title = title,
-            fields = listOf(
-                TextFieldSpec(stringResource(R.string.clue_text), initialText, weight = 3f),
-                TextFieldSpec(stringResource(R.string.clue_enumeration), initialEnumeration, weight = 1f),
-            ),
-            onSave = { (t, e) -> onSave(t, e) },
-            onDismiss = onDismiss,
-            picture = picture,
-        )
-        return
-    }
-    var text by remember { mutableStateOf(initialText) }
-    var enumeration by remember { mutableStateOf(initialEnumeration) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                picture?.let { ClueImage(it, maxHeight = 110.dp) }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.clue_text)) },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                    keyboardOptions = HEBREW_FIRST,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = enumeration,
-                    onValueChange = { enumeration = it },
-                    label = { Text(stringResource(R.string.clue_enumeration)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(text, enumeration) }) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/** Asks the phone's keyboard to open in Hebrew (the user can still switch it to English). */
-internal val HEBREW_FIRST = KeyboardOptions(hintLocales = LocaleList("he"))
-
-/** The original picture, to look at the page again; pinch to zoom, or D-pad to pan and OK to zoom on TV. */
-@Composable
-fun PictureDialog(load: suspend () -> Bitmap?, onDismiss: () -> Unit) {
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(Unit) { bitmap = load() }
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    val focus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .focusRequester(focus)
-                .onKeyEvent { e ->
-                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val step = 120f
-                    when (e.key) {
-                        Key.DirectionCenter, Key.Enter -> { scale = if (scale > 1.5f) 1f else 2.5f; if (scale == 1f) offset = Offset.Zero; true }
-                        Key.DirectionUp -> { offset += Offset(0f, step); true }
-                        Key.DirectionDown -> { offset -= Offset(0f, step); true }
-                        Key.DirectionLeft -> { offset += Offset(step, 0f); true }
-                        Key.DirectionRight -> { offset -= Offset(step, 0f); true }
-                        else -> false
-                    }
-                }
-                .focusable()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 6f)
-                        offset = if (scale == 1f) Offset.Zero else offset + pan
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            bitmap?.let { b ->
-                Image(
-                    b.asImageBitmap(),
-                    contentDescription = stringResource(R.string.show_picture),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-                    },
-                )
-            }
-            if (!LocalIsTv.current) {
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
-                    Text(stringResource(R.string.close))
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

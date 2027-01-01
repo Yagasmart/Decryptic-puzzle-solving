@@ -110,7 +110,6 @@ fun AppRoot(vm: AppViewModel, onPickImage: () -> Unit, onBrowseFiles: () -> Unit
                                 onMove = vm::moveCursor,
                                 onSelectEntry = vm::selectEntry,
                                 onNextEntry = vm::nextEntry,
-                                onEditClue = vm::setClue,
                                 loadPicture = {
                                     vm.imageFile(p)?.let { f -> withContext(Dispatchers.IO) { Images.decode(f) } }
                                 },
