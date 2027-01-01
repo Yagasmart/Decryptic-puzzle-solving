@@ -175,6 +175,10 @@ type.
    beside it.
 3. Create a GitHub Release and attach it under that exact name, which the download links rely on.
 
+**Opening images:** the still logo and the short animation that follows it are both drawn by
+`tools/draw-launch-images.ps1` (Windows PowerShell, no other tools). Change the words or timing there and
+run it again.
+
 If the project sits inside a OneDrive folder, build output goes to `%LOCALAPPDATA%\GradleBuilds\` so
 that OneDrive's file locks don't break the build (see the root `build.gradle.kts`).
 
