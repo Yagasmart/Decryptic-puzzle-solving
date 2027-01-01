@@ -24,8 +24,8 @@ Android 8.0 or later, one APK for phones, tablets and Android TV.
   "תרתי משמע"'s weekly 11×11 grid is recognised exactly, and the puzzle opens straight away.
 - **Clues read for you.** By default this runs on the device with Tesseract OCR: free, offline and
   private. With your own Anthropic API key, Claude can read them instead, more accurately.
-- **Unclear clue? See it as printed.** One key swaps the clue's text for the clue cut from your
-  picture, and another fixes the text.
+- **Every clue as printed, too.** Under the text that was read, you always see the clue cut from your
+  picture, so a misread letter never gets in the way.
 - **Made for the TV, too.** Send the picture from your phone by scanning a QR code, then solve with
   the remote. The arrows move around the grid, and OK switches to typing on the on-screen keyboard.
 - **Typing that keeps up.** Filled cells are skipped, and a finished clue moves you on to the next
@@ -87,12 +87,10 @@ Decryptic then shows up in the TV's apps row.
      - In viewing mode, Back leaves the puzzle.
    - **Moving on:** after each letter the cursor goes to the clue's next empty cell. Once the clue is
      full, it goes to the next clue that isn't.
-   - **The keyboard's bottom row:**
-     - *בתמונה* shows the clue as printed in your picture.
-     - 🔍 shows the whole page.
-     - ✎ fixes the clue's text; on a TV it opens a built-in Hebrew/English keyboard.
-     - ⓘ shows the how-to guide.
-     - On a TV, the row starts with the mode key.
+   - **The clue** is always in view: its text as read and, under it, the clue as printed in your
+     picture. For a clue that couldn't be read, you see the part of the page it's printed in.
+   - **The how-to guide** is behind ⓘ: in the top bar on a phone, and on the keyboard's bottom row on a
+     TV, next to the mode key.
 4. **Other puzzles** go through two quick checks first: framing the grid, then checking its cells. On a
    TV, you move the frame with the remote.
 
@@ -106,6 +104,8 @@ remote.
   to your Anthropic account.
 - **Title:** Claude also reads the puzzle's printed title as text.
 - **Fallback:** if a request fails, the clues are read on the device instead.
+- **Text only:** Claude doesn't say where each clue is on the page, so these puzzles show the clues' text
+  without the printed version.
 
 ## Privacy
 
@@ -121,7 +121,7 @@ remote.
 ## Limitations
 
 - **Layout:** on-device clue reading is tuned to the "תרתי משמע" layout: clues around the grid, under
-  "מאוזן" and "מאונך" headings. For other layouts, use Claude, or type a clue with ✎.
+  "מאוזן" and "מאונך" headings. For other layouts, use Claude.
 - **Photos:** pictures taken at an angle aren't straightened. The grid lines need to be roughly
   horizontal and vertical.
 - **No answer checking:** the app doesn't know the solutions, so a full grid counts as solved.
@@ -174,6 +174,10 @@ type.
 2. Build the release APK, then copy it to `dist/Decryptic.apk` (git-ignored) and its `mapping.txt`
    beside it.
 3. Create a GitHub Release and attach it under that exact name, which the download links rely on.
+
+**Opening images:** the still logo and the short animation that follows it are both drawn by
+`tools/draw-launch-images.ps1` (Windows PowerShell, no other tools). Change the words or timing there and
+run it again.
 
 If the project sits inside a OneDrive folder, build output goes to `%LOCALAPPDATA%\GradleBuilds\` so
 that OneDrive's file locks don't break the build (see the root `build.gradle.kts`).

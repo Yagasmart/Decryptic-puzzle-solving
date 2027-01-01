@@ -5,17 +5,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.decryptic.Samples
 import dev.decryptic.model.Area
@@ -24,6 +23,7 @@ import dev.decryptic.model.EntryKey
 import dev.decryptic.model.Puzzle
 import dev.decryptic.model.SolveState
 import dev.decryptic.ui.theme.DecrypticTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,17 +57,21 @@ private fun readFromPage(): Pair<Puzzle, Bitmap> {
     return Samples.hebrewPuzzle().copy(clues = clues, imageFile = "page.jpg") to page
 }
 
-private class Solving(puzzle: Puzzle, page: Bitmap) {
-    val puzzle = puzzle
-    var state = SolveState(puzzle.grid, puzzle.letters).selectEntry(puzzle.grid.entry(EntryKey(9, Direction.ACROSS))!!)
+/** The solve screen on [puzzle], with the cursor on an entry the test can change. */
+private class Solving(val puzzle: Puzzle, page: Bitmap) {
+    var state by mutableStateOf(SolveState(puzzle.grid, puzzle.letters))
     val actions = SolveActions(
         onBack = {}, onTap = {}, onTapAt = { _, _ -> }, onSwitch = {}, onLetter = {}, onBackspace = {},
-        onMove = { _, _ -> false }, onSelectEntry = {}, onNextEntry = {}, onEditClue = { _, _, _ -> },
+        onMove = { _, _ -> false }, onSelectEntry = {}, onNextEntry = {},
         loadPicture = { page },
     )
+
+    fun select(number: Int) {
+        state = state.selectEntry(puzzle.grid.entry(EntryKey(number, Direction.ACROSS))!!)
+    }
 }
 
-/** "Original" on the clue bar shows the clue as printed; fixing a clue shows it too. */
+/** The clue bar always shows both the clue's text, as read, and the clue as printed; no key to press. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -75,29 +79,53 @@ class OriginalClueTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun showOriginal(tv: Boolean, name: String) {
-        val (puzzle, page) = readFromPage()
+    private val inBar = hasAnyAncestor(hasTestTag("clueBar"))
+
+    private fun show(tv: Boolean, puzzle: Puzzle, page: Bitmap, number: Int): Solving {
         val s = Solving(puzzle, page)
+        s.select(number)
         compose.setContent { DecrypticTheme(isTv = tv) { Surface { SolveScreen(s.puzzle, s.state, s.actions) } } }
-        compose.onNodeWithTag("key-printed").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("clueImage").assertIsDisplayed()
+        return s
+    }
+
+    private fun showsTextAndPrint(tv: Boolean, name: String) {
+        val (puzzle, page) = readFromPage()
+        show(tv, puzzle, page, 9)
+        // 9 across was misread: the text says one thing, the print under it the right one.
+        compose.onNode(hasText("מכונה שעושה הבל לכר", substring = true) and inBar).assertIsDisplayed()
+        compose.onNode(hasTestTag("clueImage") and inBar).assertIsDisplayed()
         compose.onRoot().captureRoboImage("$shots/$name.png")
     }
 
     @Test
     @Config(qualifiers = "iw-ldrtl-w400dp-h860dp-xxhdpi")
-    fun `phone shows the printed clue in the clue bar`() = showOriginal(tv = false, name = "he-phone-solve-original")
+    fun `phone always shows the clue's text and print`() = showsTextAndPrint(tv = false, name = "he-phone-solve-original")
 
     @Test
     @Config(qualifiers = "iw-ldrtl-w960dp-h540dp-land-television-xhdpi")
-    fun `tv shows the printed clue, and beside the text when fixing it`() {
-        showOriginal(tv = true, name = "he-tv-solve-original")
-        compose.onNodeWithContentDescription("עריכת הגדרה").performClick()
+    fun `tv always shows the clue's text and print`() = showsTextAndPrint(tv = true, name = "he-tv-solve-original")
+
+    @Test
+    @Config(qualifiers = "iw-ldrtl-w960dp-h540dp-land-television-xhdpi")
+    fun `a clue that wasn't read shows the part of the page it's in`() {
+        val (puzzle, page) = readFromPage()
+        val unread = puzzle.copy(clues = puzzle.clues.filterNot { it.number == 9 && it.direction == Direction.ACROSS })
+        show(tv = true, puzzle = unread, page = page, number = 9)
+        compose.onNode(hasText("ההגדרה לא נקראה", substring = true) and inBar).assertIsDisplayed()
+        compose.onNode(hasTestTag("clueImage") and inBar).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("$shots/he-tv-solve-unread.png")
+    }
+
+    @Test
+    @Config(qualifiers = "iw-ldrtl-w400dp-h860dp-xxhdpi")
+    fun `on a phone the grid stays put from clue to clue`() {
+        val (puzzle, page) = readFromPage()
+        val s = show(tv = false, puzzle = puzzle, page = page, number = 11) // a short clue
+        fun gridBounds() = compose.onNodeWithTag("grid").fetchSemanticsNode().boundsInRoot
+        val before = gridBounds()
+        s.select(21) // a long one
         compose.waitForIdle()
-        val inDialog = hasAnyAncestor(isDialog())
-        compose.onNode(hasText("מכונה שעושה הבל לכר", substring = true) and inDialog).assertIsDisplayed()
-        compose.onNode(hasTestTag("clueImage") and inDialog).assertIsDisplayed()
-        compose.onNode(isDialog()).captureRoboImage("$shots/he-tv-edit-clue.png")
+        assertEquals(before, gridBounds())
     }
 }

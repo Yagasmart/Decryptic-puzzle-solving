@@ -17,8 +17,8 @@ android {
         // 26 = Android 8.0: java.time (used by the Anthropic SDK) without desugaring.
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // No signing key is in the repo; both are optional files on the building machine, git-ignored:

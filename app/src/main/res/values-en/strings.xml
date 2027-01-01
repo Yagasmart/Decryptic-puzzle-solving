@@ -6,7 +6,6 @@
     <string name="settings">Settings</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
-    <string name="close">Close</string>
     <string name="delete">Delete</string>
     <string name="across">Across</string>
     <string name="down">Down</string>
@@ -64,16 +63,12 @@
     <string name="clues_idle">The clue text can be read from the picture with Claude.</string>
 
     <!-- Solve -->
-    <string name="show_picture">Original picture</string>
-    <string name="edit_clue">Edit clue</string>
     <string name="previous_clue">Previous clue</string>
     <string name="next_clue">Next clue</string>
     <string name="tap_a_cell">Tap a cell to see its clue.</string>
     <string name="letters_count">%1$d letters</string>
-    <string name="no_clue_text">No clue text. Tap the pencil to add it.</string>
+    <string name="no_clue_text">No clue text.</string>
     <string name="solved">Filled</string>
-    <string name="clue_text">Clue</string>
-    <string name="clue_enumeration">Length, e.g. (4,3)</string>
     <string name="key_backspace">Delete letter</string>
     <string name="key_switch">Switch across/down</string>
 
@@ -113,21 +108,14 @@
     <string name="guide_tv_back">The \"View\" key or the remote\'s Back button returns to viewing; while viewing, Back leaves the puzzle. Your progress is saved automatically.</string>
     <string name="guide_more">‹ › next to the clue go to the previous or next clue. Your progress is saved automatically.</string>
 
-    <!-- Text keyboard (TV) -->
-    <string name="key_space">Space</string>
-    <string name="key_shift">Shift</string>
-    <string name="keyboard_to_english">Switch to English</string>
-    <string name="keyboard_to_hebrew">Switch to Hebrew</string>
-
     <!-- The clue as printed -->
-    <string name="original_clue">Original</string>
     <string name="original_clue_description">The clue as printed</string>
-    <string name="original_clue_approximate">Not located exactly: it\'s in this part of the page</string>
+    <string name="original_clue_approximate">This clue wasn\'t read. It\'s in this part of the page:</string>
     <string name="clues_being_read">Reading the clues from the picture…</string>
     <string name="busy_opening">Opening the puzzle…</string>
-    <string name="msg_clues_missing">Some clues weren\'t read. The \"Original\" key shows any clue as printed, and you can fix it (✎) as you solve.</string>
-    <string name="msg_clues_failed">The clues couldn\'t be read. You can see them in the picture (🔍) and type them in (✎) as you solve.</string>
-    <string name="guide_original">Clue unclear? The \"Original\" key shows it as printed, 🔍 shows the whole page, and ✎ fixes its text.</string>
+    <string name="msg_clues_missing">Some clues weren\'t read. Where possible, the part of the page they\'re printed in is shown instead.</string>
+    <string name="msg_clues_failed">The clues couldn\'t be read. Try a clearer picture.</string>
+    <string name="guide_original">Under its text, each clue also shows as it was printed, in case a letter was misread.</string>
 
     <!-- A filled grid -->
     <string name="solved_title">Well done!</string>

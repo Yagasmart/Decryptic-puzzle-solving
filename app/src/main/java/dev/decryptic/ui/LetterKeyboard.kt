@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,12 +46,6 @@ sealed interface SolveKey {
     data object Backspace : SolveKey
     /** Across ⇄ down. */
     data object Switch : SolveKey
-    /** Show the selected clue as printed in the picture (a toggle). */
-    data object Printed : SolveKey
-    /** The whole page. */
-    data object Page : SolveKey
-    /** Fix the selected clue's text. */
-    data object Fix : SolveKey
     /** How to solve. */
     data object Guide : SolveKey
     /** TV: between viewing (the arrows move in the grid) and typing (the arrows move on the keyboard). */
@@ -65,18 +57,12 @@ val SolveKey.weight: Float
     get() = when (this) {
         is SolveKey.Letter -> 1f
         SolveKey.Backspace, SolveKey.Switch -> 1.5f
-        SolveKey.Printed, SolveKey.Mode -> 2.4f
-        SolveKey.Page, SolveKey.Fix, SolveKey.Guide -> 1.4f
+        SolveKey.Mode -> 2.4f
+        SolveKey.Guide -> 1.4f
     }
 
 /** A key's place on the keyboard: its row, and its index in that row. */
 data class KeyPos(val row: Int, val col: Int)
-
-/** Where [key] is in [rows], if it's there. */
-fun keyPos(rows: List<List<SolveKey>>, key: SolveKey): KeyPos? {
-    rows.forEachIndexed { r, row -> row.indexOf(key).takeIf { it >= 0 }?.let { return KeyPos(r, it) } }
-    return null
-}
 
 /**
  * The key an arrow leads to from [from]: the next one along the row (left or right), or the key in the
@@ -103,31 +89,23 @@ private val LATIN_ROWS = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
 
 /**
  * The solve keyboard's keys, row by row in screen order (left to right, whatever the reading direction):
- * the letters with ⌫ and ⇄ where a physical keyboard has them, then a row of tools. [hasPicture]: the
- * puzzle's picture was kept, so the picture keys are there. [modeKey]: a TV, which switches between
- * viewing and typing.
+ * the letters with ⌫ and ⇄ where a physical keyboard has them. On a [tv], where nothing outside the
+ * keyboard can be reached, a last row has the mode key and the guide.
  */
-fun solveKeyRows(hebrew: Boolean, hasPicture: Boolean, modeKey: Boolean = false): List<List<SolveKey>> {
+fun solveKeyRows(hebrew: Boolean, tv: Boolean): List<List<SolveKey>> {
     val letters = (if (hebrew) HEBREW_ROWS else LATIN_ROWS).map { row -> row.map { SolveKey.Letter(it.toString()) } }
-    val tools = listOfNotNull(
-        SolveKey.Mode.takeIf { modeKey },
-        SolveKey.Printed.takeIf { hasPicture },
-        SolveKey.Page.takeIf { hasPicture },
-        SolveKey.Fix,
-        SolveKey.Guide,
-    )
-    return if (hebrew) {
+    val rows = if (hebrew) {
         // Hebrew: backspace top right as on a physical keyboard; the direction switch bottom right.
-        listOf(letters[0] + SolveKey.Backspace, letters[1], letters[2] + SolveKey.Switch, tools)
+        listOf(letters[0] + SolveKey.Backspace, letters[1], letters[2] + SolveKey.Switch)
     } else {
-        listOf(letters[0], letters[1] + SolveKey.Backspace, listOf(SolveKey.Switch) + letters[2], tools)
+        listOf(letters[0], letters[1] + SolveKey.Backspace, listOf(SolveKey.Switch) + letters[2])
     }
+    return if (tv) rows + listOf(listOf(SolveKey.Mode, SolveKey.Guide)) else rows
 }
 
 /**
- * The on-screen keyboard for solving (Israeli layout for Hebrew puzzles, QWERTY otherwise), with the
- * picture, fix and help keys. Built in so it works the same with a touch screen and a TV remote, and
- * never covers the grid like a system keyboard.
+ * The on-screen keyboard for solving (Israeli layout for Hebrew puzzles, QWERTY otherwise). Built in so
+ * it works the same with a touch screen and a TV remote, and never covers the grid like a system keyboard.
  *
  * On a TV the keys take no focus of their own: the keyboard as a whole keeps it, and [highlighted] is
  * the key OK presses (drawn with the focus ring). While viewing ([typing] false) the arrows move in the
@@ -140,8 +118,6 @@ fun LetterKeyboard(
     modifier: Modifier = Modifier,
     keyHeight: Dp = 44.dp,
     highlighted: SolveKey? = null,
-    /** The clue is shown as printed: the [SolveKey.Printed] key shows as on. */
-    printedOn: Boolean = false,
     typing: Boolean = true,
 ) {
     val keysFocusable = highlighted == null
@@ -150,7 +126,7 @@ fun LetterKeyboard(
             rows.forEach { row ->
                 Row(Modifier.fillMaxWidth().height(keyHeight), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     row.forEach { key ->
-                        val spec = key.spec(printedOn, typing)
+                        val spec = key.spec(typing)
                         val dim = !typing && key != SolveKey.Mode
                         KeyButton(
                             label = spec.label,
@@ -179,16 +155,10 @@ private class KeySpec(
 )
 
 @Composable
-private fun SolveKey.spec(printedOn: Boolean, typing: Boolean): KeySpec = when (this) {
+private fun SolveKey.spec(typing: Boolean): KeySpec = when (this) {
     is SolveKey.Letter -> KeySpec(letter, letter)
     SolveKey.Backspace -> KeySpec(KEY_BACKSPACE, stringResource(R.string.key_backspace), accent = true)
     SolveKey.Switch -> KeySpec(KEY_SWITCH, stringResource(R.string.key_switch), accent = true)
-    SolveKey.Printed -> KeySpec(
-        stringResource(R.string.original_clue), stringResource(R.string.original_clue_description),
-        accent = printedOn, tag = "key-printed",
-    )
-    SolveKey.Page -> KeySpec("", stringResource(R.string.show_picture), icon = Icons.Filled.Search, tag = "key-page")
-    SolveKey.Fix -> KeySpec("", stringResource(R.string.edit_clue), icon = Icons.Filled.Edit, tag = "key-fix")
     SolveKey.Guide -> KeySpec("", stringResource(R.string.guide_title), icon = Icons.Filled.Info, tag = "key-guide")
     // Labelled with what it switches to; stands out while viewing, where OK presses it.
     SolveKey.Mode -> if (typing) {
@@ -206,7 +176,7 @@ const val KEY_SWITCH = "⇄"
  * when the keyboard as a whole holds the focus (on a TV), so the keys never take it from it.
  */
 @Composable
-internal fun KeyButton(
+private fun KeyButton(
     label: String,
     description: String,
     modifier: Modifier,

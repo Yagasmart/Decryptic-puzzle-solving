@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Shown while the app starts (Android 11 and older; newer versions show the system splash screen):
-     the app's navy with its logo, the grid and name, in the middle. -->
+     the app's navy with its logo, the grid and name, in the middle. It can't be animated, so LaunchIntro
+     takes over from it in the same place. tools/draw-launch-images.ps1 draws both images. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_background" />
     <item
